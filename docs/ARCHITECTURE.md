@@ -1,0 +1,60 @@
+# Nook architecture
+
+Tauri 2 app for Windows 10/11. Rust owns the operating system, TypeScript (Preact) owns every pixel.
+
+## Windows (webviews)
+
+All load `index.html` and choose their surface from the window label.
+
+| Label | Where | Contents | Clicks |
+|---|---|---|---|
+| `wallpaper` | parented behind the desktop icons (WorkerW/Progman) | animated scene + weather effect | none |
+| `desktop` | primary monitor, transparent, kept at the bottom of the z-order | widgets | only on hit rects |
+| `overlay` | primary monitor, transparent, always on top, no taskbar entry | notch, dock, cat | only on hit rects |
+| `main` | normal frameless resizable 1080x700 window, hidden until opened | the app | normal |
+
+Transparent windows are click-through except over the rects the UI registers with `set_hit_rects`.
+Rust polls the cursor (about 60 Hz) and toggles `set_ignore_cursor_events` per window. While a mouse button is held the current
+setting is kept, so drags do not break. The overlay hides while another app is full screen on the primary monitor.
+
+## Commands (`invoke`, camelCase args from JS)
+
+| Command | Args | Returns |
+|---|---|---|
+| `state_get` | | `State \| null` (null on first run) |
+| `state_patch` | `patch: object` (shallow merge of top-level keys) | nothing; saves atomically (debounced), emits `state`, reconciles the OS |
+| `media_get` | | `Media \| null` |
+| `media_control` | `action: MediaAction, positionMs?: number` | |
+| `audio_get` | | `AudioSession[]`, first is the master with id `master` |
+| `audio_set` | `id, volume (0..1), muted` | |
+| `apps_get` | | `App[]`: pinned first (in order), then other running apps |
+| `app_activate` | `path` | focus, or minimise when already active; launches when not running |
+| `set_hit_rects` | `rects: Rect[]` CSS px relative to the calling window | |
+| `open_start` | | opens the Start menu |
+| `show_main` | `tab: MainTab` | shows + focuses `main`, emits `tab` to it |
+| `lyrics_get` | `artist, title, durationMs` | LRC text or null (lrclib.net) |
+| `weather_get` | `city` | `Weather \| null` (open-meteo.com) |
+| `quit` | | restores the desktop and exits |
+
+## Events (Rust to UI)
+
+| Event | Payload | Target |
+|---|---|---|
+| `state` | full `State` | all |
+| `media` | `Media \| null` on change | all |
+| `apps` | `App[]` on change | overlay |
+| `cursor` | `{x, y}` CSS px, at most 30 Hz, only when moved | overlay |
+| `windows` | `Rect[]` CSS px of visible normal top-level windows, front to back, on change | overlay |
+| `tab` | `MainTab` | main |
+
+## State fields Rust reads
+
+`parts.*` (show/hide webviews, taskbar, autostart), `cursor`, `pinned`. `overlay` shows if notch, dock or cat is on.
+Everything else is opaque. Types are in `src/core/types.ts`.
+
+## Safety rules
+
+- Nothing permanent happens to the PC. The original wallpaper setting is never written. The taskbar and cursors are restored on
+  quit, on panic, and at next start after a crash. `replaceTaskbar` and `autostart` default to off.
+- Only lrclib.net and open-meteo.com are contacted, only for lyrics and weather. No telemetry.
+- A native failure is logged and degrades that one feature. It never panics across a command.

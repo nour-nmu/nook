@@ -1,0 +1,51 @@
+import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import type { Backend } from './backend';
+
+export function tauriBackend(): Backend {
+  const win = getCurrentWebviewWindow();
+  return {
+    stateGet: () => invoke('state_get'),
+    statePatch: (patch) => invoke('state_patch', { patch }),
+    mediaGet: () => invoke('media_get'),
+    mediaControl: (action, positionMs) => invoke('media_control', { action, positionMs }),
+    audioGet: () => invoke('audio_get'),
+    audioSet: (id, volume, muted) => invoke('audio_set', { id, volume, muted }),
+    appsGet: () => invoke('apps_get'),
+    appActivate: (path) => invoke('app_activate', { path }),
+    setHitRects: (rects) => invoke('set_hit_rects', { rects }),
+    openStart: () => invoke('open_start'),
+    showMain: (tab) => invoke('show_main', { tab }),
+    lyricsGet: (artist, title, durationMs) => invoke('lyrics_get', { artist, title, durationMs: Math.round(durationMs) }),
+    weatherGet: (city) => invoke('weather_get', { city }),
+    docGet: (name) => invoke('doc_get', { name }),
+    docPut: (name, value) => invoke('doc_put', { name, value }),
+    clipsGet: () => invoke('clips_get'),
+    clipUse: (id) => invoke('clip_use', { id }),
+    clipsClear: () => invoke('clips_clear'),
+    search: (query, kind) => invoke('search', { query, kind }),
+    fileInfo: (paths) => invoke('file_info', { paths }),
+    openPath: (path) => invoke('open_path', { path }),
+    revealPath: (path) => invoke('reveal_path', { path }),
+    hideSearch: () => invoke('hide_search'),
+    downloadReady: () => invoke('download_ready'),
+    downloadStart: (url, audioOnly, premiere) => invoke('download_start', { url, audioOnly, premiere }),
+    downloadsGet: () => invoke('downloads_get'),
+    panelGet: () => invoke('panel_get'),
+    panelSet: (change) => invoke('panel_set', change),
+    openSettings: (page) => invoke('open_settings', { page }),
+    power: (action) => invoke('power', { action }),
+    recordToggle: () => invoke('record_toggle'),
+    callGet: () => invoke('call_get'),
+    callAction: (action) => invoke('call_action', { action }),
+    junkScan: () => invoke('junk_scan'),
+    junkClean: (ids) => invoke('junk_clean', { ids }),
+    drivesGet: () => invoke('drives_get'),
+    usageScan: (path) => invoke('usage_scan', { path }),
+    installedGet: () => invoke('installed_get'),
+    uninstall: (id) => invoke('uninstall', { id }),
+    quit: () => invoke('quit'),
+    windowAction: (a) => (a === 'minimize' ? win.minimize() : a === 'maximize' ? win.toggleMaximize() : win.close()),
+    on: (event, fn) => { void win.listen(event, (e) => fn(e.payload as Parameters<typeof fn>[0])); },
+  };
+}

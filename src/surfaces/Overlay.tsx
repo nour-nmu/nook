@@ -1,0 +1,46 @@
+import { useEffect, useState } from 'preact/hooks';
+import { backend } from '../core/backend';
+import { doc } from '../core/docs';
+import * as focus from '../core/focus';
+import { now, patch, state } from '../core/store';
+import { useHitRects } from '../ui/hits';
+import { Cat } from './Cat';
+import { Dock } from './Dock';
+import { addToShelf, Notch } from './Notch';
+import { QuickPanel } from './QuickPanel';
+import type { Reminder } from '../tools/Tools';
+
+const NOTICE_MS = 6000;
+
+export function Overlay() {
+  useHitRects();
+  const { parts, focus: f, cat } = state.value;
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [quick, setQuick] = useState(false);
+
+  const finished = focus.isFinished(f, now.value);
+  useEffect(() => {
+    if (!finished) return;
+    patch({ focus: focus.reset(f) });
+    setNotice(`Time’s up. ${cat.name} says well done.`);
+  }, [finished]);
+  useEffect(() => {
+    backend().on('guard', ({ site }) => setNotice(`${state.value.cat.name} closed ${site}. Back to it.`));
+    backend().on('shelf-drop', (paths) => { addToShelf(paths); setNotice(paths.length === 1 ? 'Kept on your shelf' : `${paths.length} files on your shelf`); });
+  }, []);
+  const reminders = doc<Reminder[]>('reminders', []);
+  const due = reminders.value.value.find((r) => r.at <= now.value);
+  useEffect(() => {
+    if (!due) return;
+    setNotice(due.text);
+    reminders.save(reminders.value.value.filter((r) => r.id !== due.id));
+  }, [due?.id]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  return <div class="layer overlay">{parts.notch && <Notch notice={notice} />}{parts.dock && <Dock onClock={() => setQuick(!quick)} />}{quick && <QuickPanel onClose={() => setQuick(false)} />}{parts.cat && <Cat />}</div>;
+}
