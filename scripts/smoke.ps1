@@ -19,6 +19,23 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(700); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+  public static string Front() { var h = GetForegroundWindow(); var c = new StringBuilder(100); var t = new StringBuilder(100); GetClassName(h, c, 100); GetWindowText(h, t, 100); uint p; GetWindowThreadProcessId(h, out p); return c + " '" + t + "' pid " + p; }
+  /// How often any window of the process appears or disappears while nobody touches anything.
+  public static int Blinks(uint pid, int ms) {
+    int changes = 0; string last = null; var end = DateTime.UtcNow.AddMilliseconds(ms);
+    while (DateTime.UtcNow < end) {
+      var now = new StringBuilder();
+      EnumWindows((h, p) => { uint owner; GetWindowThreadProcessId(h, out owner); if (owner == pid && IsWindowVisible(h)) now.Append(h).Append(' '); return true; }, IntPtr.Zero);
+      var key = string.Join(" ", new SortedSet<string>(now.ToString().Split(' ')));
+      if (last != null && key != last) changes++;
+      last = key; System.Threading.Thread.Sleep(15);
+    }
+    return changes;
+  }
   public static bool TaskbarVisible() { return IsWindowVisible(FindWindow("Shell_TrayWnd", null)); }
   public static List<string> Of(uint pid) {
     var found = new List<string>();
@@ -76,6 +93,24 @@ $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar did not come back after a crash' }
 Shot '4-taskbar-back'
 
+# Nook must never blink: not over a small window, not over the desktop, not while the notch or a widget has the focus.
+$middle = [int]([Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width / 2)
+$blinks = 0
+function Steady($what) {
+  Start-Sleep 1
+  $n = [Win]::Blinks($app.Id, 3000); $script:blinks += $n
+  "$what`: $n blinks, front window $([Win]::Front())" | Tee-Object "$out/blinks.txt" -Append
+}
+$small = Start-Process notepad -PassThru; Start-Sleep 3
+Steady 'small window in front'
+[Win]::Click($middle, 3); Steady 'notch open over a small window'
+[Win]::Click($middle - 156, 24); Steady 'notch clicked over a small window'
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+[Win]::Click(300, 640); Steady 'desktop clicked'
+[Win]::Click($middle, 3); [Win]::Click($middle - 156, 24); Steady 'notch clicked over the desktop'
+[Win]::Click($middle + 340, 60); Steady 'widget clicked'
+Stop-Process -Id $small.Id -ErrorAction SilentlyContinue
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {
@@ -99,4 +134,5 @@ if (-not [Win]::TaskbarVisible()) { throw 'The taskbar is gone after quitting' }
 $uninstall = Get-ChildItem "$env:LOCALAPPDATA/Nook/uninstall*.exe" | Select-Object -First 1
 Start-Process $uninstall.FullName -ArgumentList '/S' -Wait; Start-Sleep 5
 if (Test-Path $exe.FullName) { throw 'Uninstalling left Nook behind' }
+if ($blinks) { throw "Nook blinked $blinks times" }
 'Smoke test passed'
