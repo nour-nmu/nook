@@ -1,4 +1,4 @@
-import type { BreedId, EffectId, MaterialId, SceneId, State } from './types';
+import type { BreedId, EffectId, MaterialId, Placement, SceneId, State, WidgetId } from './types';
 
 export interface Look {
   id: string; name: string; scene: SceneId; effect: EffectId; material: MaterialId; cursor: string; breed: BreedId;
@@ -31,17 +31,36 @@ export const applyLook = (l: Look, s: State): Partial<State> => ({
 /** A look other than the current one, stepping through the list. */
 export const nextLook = (current: string | null): Look => LOOKS[(LOOKS.findIndex((l) => l.id === current) + 1) % LOOKS.length];
 
-export function defaultState(now = new Date()): State {
+interface Size { w: number; h: number }
+
+/** Two columns on the right, because Windows puts the desktop icons on the left. Sizes are those the widgets have. */
+function firstWidgets(screen: Size): Placement[] {
+  const GAP = 18, EDGE = 24;
+  const columns: { width: number; items: [WidgetId, number, number][] }[] = [
+    { width: 284, items: [['clock', 233, 106], ['music', 257, 199], ['habits', 284, 143]] },
+    { width: 149, items: [['moon', 149, 169], ['countdown', 149, 155], ['water', 149, 173]] },
+  ];
+  let right = screen.w - EDGE;
+  return columns.flatMap(({ width, items }) => {
+    let top = EDGE;
+    const placed = items.map(([id, w, h]): Placement => {
+      const at = { id, x: (right - w) / (screen.w - w), y: top / (screen.h - h) };
+      top += h + GAP;
+      return at;
+    });
+    right -= width + GAP;
+    return placed;
+  });
+}
+
+export function defaultState(now = new Date(), screen: Size = { w: 1920, h: 1080 }): State {
   const first = LOOKS[2];
   const nextYear = new Date(now.getFullYear() + 1, 0, 1);
   return {
     version: 1,
     onboarded: false,
     look: first.id, scene: first.scene, effect: first.effect, material: first.material, cursor: null,
-    widgets: [
-      { id: 'clock', x: 0.015, y: 0.04 }, { id: 'music', x: 0.015, y: 0.27 }, { id: 'habits', x: 0.015, y: 0.66 },
-      { id: 'moon', x: 0.875, y: 0.04 }, { id: 'countdown', x: 0.985, y: 0.04 }, { id: 'water', x: 0.985, y: 0.33 },
-    ],
+    widgets: firstWidgets(screen),
     cat: { breed: first.breed, name: 'Biscuit', mode: 'roam', size: 2, fedAt: 0 },
     parts: { wallpaper: true, widgets: true, dock: true, notch: true, cat: true, lyrics: true, replaceTaskbar: false, autostart: false, clipboard: true, messages: false, search: true },
     dockSize: 'medium',

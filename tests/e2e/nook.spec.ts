@@ -46,6 +46,21 @@ test('mixing your own leaves the preset', async ({ page }) => {
   expect(await saved(page)).toMatchObject({ look: null, material: 'neon', effect: 'snow' });
 });
 
+for (const [width, height] of [[1280, 720], [1536, 864], [1920, 1080]]) {
+  test(`first widgets leave the desktop icons free and never overlap at ${width}x${height}`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width, height }, screen: { width, height } });
+    await page.goto('/');
+    await expect(page.locator('[data-widget]')).toHaveCount(6);
+    const boxes = await page.locator('[data-widget]').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+    expect(Math.min(...boxes.map((b) => b.left))).toBeGreaterThan(width / 2);
+    expect(Math.max(...boxes.map((b) => b.bottom))).toBeLessThan(height - 48);
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => {
+      expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);
+    }));
+    await page.close();
+  });
+}
+
 test('widgets are added, dragged and removed by holding', async ({ page }) => {
   await go(page, 'Widgets');
   await page.getByRole('button', { name: 'Today', exact: true }).click();

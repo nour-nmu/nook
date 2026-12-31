@@ -108,9 +108,10 @@ fn setup(app: &mut App) -> tauri::Result<()> {
     let first_run = nook.store.is_first_run();
     app.manage(nook);
 
+    let (width, height) = main_size(app);
     let main = keeper::builder(app.handle(), "main")
         .decorations(false)
-        .inner_size(1080.0, 700.0)
+        .inner_size(width, height)
         .min_inner_size(820.0, 560.0)
         .center()
         .background_color(keeper::DUSK)
@@ -124,6 +125,15 @@ fn setup(app: &mut App) -> tauri::Result<()> {
         open_main(app.handle());
     }
     Ok(())
+}
+
+/// The app's usual size, or less where the space beside the taskbar is smaller.
+fn main_size(app: &App) -> (f64, f64) {
+    const USUAL: (f64, f64) = (1080.0, 700.0);
+    const MARGIN: f64 = 32.0;
+    let Some(monitor) = app.primary_monitor().ok().flatten() else { return USUAL };
+    let free = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+    (USUAL.0.min(free.width - MARGIN), USUAL.1.min(free.height - MARGIN))
 }
 
 fn add_tray(app: &App) -> tauri::Result<()> {

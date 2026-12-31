@@ -69,6 +69,28 @@ $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
 $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar did not come back after a crash' }
 Shot '4-taskbar-back'
+
+# The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
+Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
+function Press($held, $key) {
+  [Native.Keys]::keybd_event($held, 0, 0, [UIntPtr]::Zero); [Native.Keys]::keybd_event($key, 0, 0, [UIntPtr]::Zero)
+  [Native.Keys]::keybd_event($key, 0, 2, [UIntPtr]::Zero); [Native.Keys]::keybd_event($held, 0, 2, [UIntPtr]::Zero)
+}
+[void][Win]::SetCursorPos(500, 400)
+Press 0x5B 0x44; Start-Sleep 4
+Shot '5-desktop'
+Press 0x12 0x20; Start-Sleep 2
+[Windows.Forms.SendKeys]::SendWait('notepad'); Start-Sleep 3
+Shot '6-search'
+[Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+Get-Content "$env:APPDATA/app.nook.desktop/nook.log" -ErrorAction SilentlyContinue | Tee-Object "$out/nook-end.log"
 Start-Process $exe.FullName -ArgumentList '--quit' -Wait
 if (-not $app.WaitForExit(10000)) { throw 'Nook did not quit when asked' }
+Start-Sleep 2
+Shot '7-after-quit'
+if (-not [Win]::TaskbarVisible()) { throw 'The taskbar is gone after quitting' }
+
+$uninstall = Get-ChildItem "$env:LOCALAPPDATA/Nook/uninstall*.exe" | Select-Object -First 1
+Start-Process $uninstall.FullName -ArgumentList '/S' -Wait; Start-Sleep 5
+if (Test-Path $exe.FullName) { throw 'Uninstalling left Nook behind' }
 'Smoke test passed'

@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import { backend } from './backend';
-import { hydrate } from './looks';
+import { defaultState, hydrate } from './looks';
 import type { App, Call, Clip, Download, MainTab, Media, Message, Rect, State } from './types';
 
 export const state = signal<State>(hydrate(null));
@@ -42,7 +42,7 @@ export async function startStore(): Promise<void> {
   b.on('message', (m) => { messages.value = [m, ...messages.value].slice(0, 12); });
 
   const saved = await b.stateGet();
-  state.value = hydrate(saved);
+  state.value = saved ? hydrate(saved) : defaultState(new Date(), { w: screen.width, h: screen.height });
   if (!saved) patch(state.value);
   const optional = <T,>(p: Promise<T>, set: (v: T) => void) => p.then(set, (e) => console.warn(e));
   void optional(b.mediaGet(), (m) => { media.value = m; });
