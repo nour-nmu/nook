@@ -162,7 +162,7 @@ function Looks() {
 }
 
 const PARTS: [keyof State['parts'], string, string?][] = [
-  ['wallpaper', 'Moving wallpaper', 'Switch this off first if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Dock'],
+  ['wallpaper', 'Moving wallpaper', 'Switch this off first if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Nook’s dock', 'An extra bar with your apps. Your own taskbar stays'],
   ['replaceTaskbar', 'Hide the Windows taskbar', 'It comes back when you switch this off or quit Nook'], ['notch', 'Notch at the top of the screen'], ['cat', 'Cat on my desktop'],
   ['search', 'Search with Alt + Space'], ['clipboard', 'Clipboard history', 'Kept in memory only, and gone when Nook closes'],
   ['messages', 'Messages in the notch', 'Shows Windows notifications. Windows may ask you to allow it'],
@@ -174,7 +174,7 @@ function Settings() {
   return (
     <section class="narrow">
       <h1>Settings</h1><p>Use all of it, or only the cat.</p>
-      <article class="card">{PARTS.map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={parts[k]} onChange={(on) => patch({ parts: { ...parts, [k]: on } })} />)}
+      <article class="card">{PARTS.filter(([k]) => k !== 'replaceTaskbar' || parts.dock).map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={parts[k]} onChange={(on) => patch({ parts: { ...parts, [k]: on } })} />)}
         <div class="toggle"><span>Dock size</span><div class="row">{(['small', 'medium', 'large'] as const).map((d) => <Chip key={d} on={dockSize === d} onClick={() => patch({ dockSize: d })}>{title(d)}</Chip>)}</div></div></article>
       <button class="chip quit" onClick={() => { void backend().quit(); }}><Icon name="power" size={15} /> Quit Nook and restore my desktop</button>
     </section>

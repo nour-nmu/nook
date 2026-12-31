@@ -47,8 +47,13 @@ $windows | Tee-Object "$out/windows.txt"
 Start-Sleep 3
 Shot '2-notch'
 $app.Refresh()
-$memory = (Get-Process | Where-Object { $_.Id -eq $app.Id -or $_.ProcessName -eq 'msedgewebview2' } | Measure-Object WorkingSet64 -Sum).Sum / 1MB
-"Memory: $([int]$memory) MB" | Tee-Object "$out/memory.txt"
+# Memory of Nook and the browser processes it started, without what they share.
+$all = Get-CimInstance Win32_Process
+$ids = @($app.Id)
+do { $more = @($all | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object { [int]$_.ProcessId }); $ids += $more } while ($more)
+$private = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $ids }
+$private | ForEach-Object { $id = $_.IDProcess; $kind = if (($all | Where-Object ProcessId -EQ $id).CommandLine -match '--type=([\w-]+)') { $Matches[1] } else { $_.Name }; "$([int]($_.WorkingSetPrivate / 1MB)) MB  $kind" } | Tee-Object "$out/memory.txt"
+"Total: $([int](($private | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB)) MB" | Tee-Object "$out/memory.txt" -Append
 Get-ChildItem "$env:APPDATA/app.nook.desktop" -Filter *.log -ErrorAction SilentlyContinue | Copy-Item -Destination $out
 Get-Content "$out/*.log" -ErrorAction SilentlyContinue
 if ($app.HasExited) { throw "Nook closed by itself with code $($app.ExitCode)" }
@@ -58,13 +63,13 @@ if (($windows | Where-Object { $_ -like '*(visible)*' }).Count -lt 3) { throw 'E
 $state = "$env:APPDATA/app.nook.desktop/state.json"
 Stop-Process -Id $app.Id -Force; Start-Sleep 3
 $s = Get-Content $state -Raw | ConvertFrom-Json
-$s.parts.replaceTaskbar = $true
+$s.parts.dock = $true; $s.parts.replaceTaskbar = $true
 $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
 $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
 Shot '3-no-taskbar'
 if ([Win]::TaskbarVisible()) { throw 'The taskbar was not hidden' }
 Stop-Process -Id $app.Id -Force; Start-Sleep 2
-$s.parts.replaceTaskbar = $false
+$s.parts.dock = $false; $s.parts.replaceTaskbar = $false
 $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
 $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar did not come back after a crash' }

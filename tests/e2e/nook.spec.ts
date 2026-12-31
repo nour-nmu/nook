@@ -217,15 +217,29 @@ test('search finds by keyboard and the quick panel asks before shutting down', a
   await expect(page.locator('.search li')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.locator('.search')).toHaveCount(0);
-  await page.getByRole('button', { name: /quick settings/ }).click();
+  await openNotch(page, 'Quick settings');
   await page.getByRole('button', { name: 'Power' }).click();
   await page.getByRole('button', { name: 'Shut down' }).click();
   await expect(page.getByRole('button', { name: 'Shut down now?' })).toBeVisible();
 });
 
+test('the dock is optional, and nothing is out of reach without it', async ({ page }) => {
+  await closeApp(page);
+  await expect(page.locator('.dock')).toHaveCount(0);
+  await openNotch(page, 'Open Nook');
+  await go(page, 'Settings');
+  const taskbar = main(page).getByRole('switch', { name: 'Hide the Windows taskbar' });
+  await expect(taskbar).toHaveCount(0);
+  await main(page).getByRole('switch', { name: 'Nook’s dock' }).check();
+  await expect(page.locator('.dock')).toBeVisible();
+  await expect(taskbar).not.toBeChecked();
+  await main(page).getByRole('switch', { name: 'Nook’s dock' }).uncheck();
+  await expect(page.locator('.dock')).toHaveCount(0);
+});
+
 test('every part has its own switch', async ({ page }) => {
   await go(page, 'Settings');
-  for (const [label, sel] of [['Dock', '.dock'], ['Notch at the top of the screen', '.notch'], ['Cat on my desktop', '.cat'], ['Widgets', '.desktop']] as const) {
+  for (const [label, sel] of [['Notch at the top of the screen', '.notch'], ['Cat on my desktop', '.cat'], ['Widgets', '.desktop']] as const) {
     await expect(page.locator(sel)).toHaveCount(1);
     await main(page).getByRole('switch', { name: label, exact: true }).uncheck();
     await expect(page.locator(sel)).toHaveCount(0);

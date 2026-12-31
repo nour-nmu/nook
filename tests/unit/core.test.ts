@@ -57,7 +57,7 @@ describe('state', () => {
   it('fills gaps in an older file and keeps what was saved', () => {
     const s = hydrate({ city: 'Lagos', parts: { cat: false } as never });
     expect(s.city).toBe('Lagos');
-    expect(s.parts).toMatchObject({ cat: false, dock: true, replaceTaskbar: false, autostart: false });
+    expect(s.parts).toMatchObject({ cat: false, dock: false, replaceTaskbar: false, autostart: false });
   });
   it('cycles through every look', () => {
     const seen = new Set<string>();

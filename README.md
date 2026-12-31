@@ -8,7 +8,8 @@ Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widge
 
 - **Looks:** 12 looks to mix with 12 painted wallpapers, 9 materials, and rain, snow, fog, dust or fireflies.
 - **Notch:** move the mouse to the top of the screen for music with live lyrics, a volume for every app, a timer, tasks, the clipboard, a file shelf and shortcuts.
-- **Dock:** can replace the Windows taskbar. Right-click an app to pin it. Click the clock for sound, brightness, night light and power.
+- **Quick settings:** sound, brightness, night light and power, from the button in the notch.
+- **Dock:** optional and off at first, so your own taskbar stays as it is. Turn it on in Settings. It can also replace the Windows taskbar.
 - **Widgets:** clock and weather, music, today, water, habits, moon, countdown and photos.
 - **Cat:** 15 breeds. It walks on your windows, follows the mouse or naps, and closes distracting tabs during a focus session.
 - **Space:** notes, an endless drawing and mood board with background removal, and a week planner.

@@ -44,9 +44,9 @@ impl Settings {
         Settings {
             wallpaper: part("wallpaper", true),
             desktop: part("widgets", true),
-            overlay: part("notch", true) || part("dock", true) || part("cat", true),
+            overlay: part("notch", true) || part("dock", false) || part("cat", true),
             // Without the dock there would be nothing left to switch apps with.
-            replace_taskbar: part("replaceTaskbar", false) && part("dock", true),
+            replace_taskbar: part("replaceTaskbar", false) && part("dock", false),
             autostart: part("autostart", false),
             cursor: state.get("cursor").and_then(Value::as_str).and_then(parse_hex),
             pinned: strings(state.get("pinned")),

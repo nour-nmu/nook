@@ -105,7 +105,7 @@ function GridTab() {
 
 const BODY = { music: MusicTab, volume: VolumeTab, timer: TimerTab, tasks: () => <div class="n-tasks"><TaskList /><AddField placeholder="Add something, like gym at 6" onAdd={addTask} /></div>, clip: () => <ClipList limit={8} />, folder: ShelfTab, phone: CallTab, grid: GridTab };
 
-export function Notch({ notice }: { notice: string | null }) {
+export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () => void }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<NotchTab>('music');
   const ref = useRef<HTMLDivElement>(null);
@@ -151,7 +151,9 @@ export function Notch({ notice }: { notice: string | null }) {
       onPointerEnter={() => setOpen(true)}>
       {open ? (
         <div ref={body} class="n-body">
-          <nav>{(call.value ? [CALL_TAB, ...TABS] : TABS).map((t) => <button key={t.id} class={`ghost ${tab === t.id ? 'on' : ''}`} aria-label={t.label} title={t.label} onClick={() => setTab(t.id)}><Icon name={t.id} size={16} /></button>)}</nav>
+          <nav>{(call.value ? [CALL_TAB, ...TABS] : TABS).map((t) => <button key={t.id} class={`ghost ${tab === t.id ? 'on' : ''}`} aria-label={t.label} title={t.label} onClick={() => setTab(t.id)}><Icon name={t.id} size={16} /></button>)}
+            <button class="ghost end" aria-label="Open Nook" title="Open Nook" onClick={() => { void backend().showMain('home'); }}><Icon name="heart" size={16} /></button>
+            <button class="ghost" aria-label="Quick settings" title="Quick settings" onClick={onQuick}><Icon name="power" size={16} /></button></nav>
           <Body />
         </div>
       ) : <div class="n-pill">{pill}</div>}

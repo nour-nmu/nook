@@ -44,5 +44,13 @@ export function Overlay() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  return <div class="layer overlay" style={{ '--tray': `${tray}px` }}>{parts.notch && <Notch notice={notice} />}{parts.dock && <Dock onClock={() => setQuick(!quick)} />}{quick && <QuickPanel onClose={() => setQuick(false)} />}{parts.cat && <Cat floor={tray} />}</div>;
+  const toggleQuick = () => setQuick(!quick);
+  return (
+    <div class="layer overlay" style={{ '--tray': `${tray}px` }}>
+      {parts.notch && <Notch notice={notice} onQuick={toggleQuick} />}
+      {parts.dock && <Dock onClock={toggleQuick} />}
+      {quick && <QuickPanel onClose={() => setQuick(false)} />}
+      {parts.cat && <Cat floor={tray} />}
+    </div>
+  );
 }

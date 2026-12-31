@@ -62,7 +62,7 @@ export function defaultState(now = new Date(), screen: Size = { w: 1920, h: 1080
     look: first.id, scene: first.scene, effect: first.effect, material: first.material, cursor: null,
     widgets: firstWidgets(screen),
     cat: { breed: first.breed, name: 'Biscuit', mode: 'roam', size: 2, fedAt: 0 },
-    parts: { wallpaper: true, widgets: true, dock: true, notch: true, cat: true, lyrics: true, replaceTaskbar: false, autostart: false, clipboard: true, messages: false, search: true },
+    parts: { wallpaper: true, widgets: true, dock: false, notch: true, cat: true, lyrics: true, replaceTaskbar: false, autostart: false, clipboard: true, messages: false, search: true },
     dockSize: 'medium',
     pinned: [], tasks: [],
     water: { day: '', cups: 0, goal: 8 },
