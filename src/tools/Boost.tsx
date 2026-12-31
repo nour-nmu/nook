@@ -3,6 +3,7 @@ import { backend } from '../core/backend';
 import { bytes } from '../core/format';
 import { patch, state } from '../core/store';
 import type { Drive, Installed, Junk, Usage } from '../core/types';
+import { ask } from '../ui/Ask';
 import { Toggle } from '../ui/bits';
 import { Icon } from '../ui/Icon';
 
@@ -14,7 +15,7 @@ function Clean() {
   useEffect(() => { void scan(); }, []);
   const picked = (junk ?? []).filter((j) => !off.has(j.id) && j.bytes > 0);
   const clean = async () => {
-    if (picked.some((j) => j.id === 'bin') && !confirm('Empty the recycle bin too? Those files cannot be brought back.')) return;
+    if (picked.some((j) => j.id === 'bin') && !(await ask('Empty the recycle bin too? Those files cannot be brought back.', 'Empty it'))) return;
     setNote('Cleaning');
     try { setNote(`${bytes(await backend().junkClean(picked.map((j) => j.id)))} freed`); } catch { setNote('Some files could not be removed'); }
     void scan();
@@ -53,10 +54,15 @@ function Apps() {
   const [find, setFind] = useState('');
   const load = () => { backend().installedGet().then(setList, console.warn); };
   useEffect(load, []);
-  const remove = (a: Installed) => { if (confirm(`Open the uninstaller for ${a.name}?`)) backend().uninstall(a.id).then(load, (e) => alert(String(e))); };
+  const [error, setError] = useState('');
+  const remove = async (a: Installed) => {
+    if (!(await ask(`Open the uninstaller for ${a.name}?`, 'Open it'))) return;
+    try { await backend().uninstall(a.id); setError(''); load(); } catch (e) { setError(`Could not open it: ${String(e)}`); }
+  };
   return (
     <article class="card"><h2>Uninstall apps</h2><input value={find} placeholder="Find an app" aria-label="Find an app" onInput={(e) => setFind(e.currentTarget.value)} />
-      <ul class="plain-list scroll">{list.filter((a) => a.name.toLowerCase().includes(find.toLowerCase())).map((a) => <li key={a.id}><span>{a.name}<small>{[a.publisher, a.bytes ? bytes(a.bytes) : ''].filter(Boolean).join(', ')}</small></span><button class="ghost" aria-label={`Uninstall ${a.name}`} onClick={() => remove(a)}><Icon name="trash" size={15} /></button></li>)}</ul></article>
+      {error && <p role="alert">{error}</p>}
+      <ul class="plain-list scroll">{list.filter((a) => a.name.toLowerCase().includes(find.toLowerCase())).map((a) => <li key={a.id}><span>{a.name}<small>{[a.publisher, a.bytes ? bytes(a.bytes) : ''].filter(Boolean).join(', ')}</small></span><button class="ghost" aria-label={`Uninstall ${a.name}`} onClick={() => { void remove(a); }}><Icon name="trash" size={15} /></button></li>)}</ul></article>
   );
 }
 

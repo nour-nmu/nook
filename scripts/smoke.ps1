@@ -1,0 +1,73 @@
+# Installs Nook on this machine, starts it, and checks that the desktop pieces really appear. Used by CI, never by the app.
+$ErrorActionPreference = 'Stop'
+$out = New-Item -ItemType Directory -Force smoke
+$setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+Start-Process $setup.FullName -ArgumentList '/S' -Wait
+$exe = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
+if (-not $exe) { throw 'The installer did not install Nook' }
+
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Win {
+  delegate bool Each(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr p);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  public static bool TaskbarVisible() { return IsWindowVisible(FindWindow("Shell_TrayWnd", null)); }
+  public static List<string> Of(uint pid) {
+    var found = new List<string>();
+    Each add = (h, p) => { uint owner; GetWindowThreadProcessId(h, out owner); if (owner == pid) { var s = new StringBuilder(200); GetWindowText(h, s, 200); if (s.Length > 0) found.Add(s + (IsWindowVisible(h) ? " (visible)" : " (hidden)")); } return true; };
+    EnumWindows((h, p) => { add(h, p); EnumChildWindows(h, add, p); return true; }, IntPtr.Zero);
+    return found;
+  }
+}
+'@
+[void][Win]::SetProcessDPIAware()
+function Shot($name) {
+  $b = [Windows.Forms.SystemInformation]::VirtualScreen
+  $img = New-Object Drawing.Bitmap $b.Width, $b.Height
+  $g = [Drawing.Graphics]::FromImage($img)
+  $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+  $img.Save("$out/$name.png"); $g.Dispose(); $img.Dispose()
+}
+
+Shot '0-before'
+$app = Start-Process $exe.FullName -PassThru
+Start-Sleep 25
+Shot '1-first-run'
+$windows = [Win]::Of($app.Id)
+$windows | Tee-Object "$out/windows.txt"
+[void][Win]::SetCursorPos([int]([Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width / 2), 3)
+Start-Sleep 3
+Shot '2-notch'
+$app.Refresh()
+$memory = (Get-Process | Where-Object { $_.Id -eq $app.Id -or $_.ProcessName -eq 'msedgewebview2' } | Measure-Object WorkingSet64 -Sum).Sum / 1MB
+"Memory: $([int]$memory) MB" | Tee-Object "$out/memory.txt"
+Get-ChildItem "$env:APPDATA/app.nook.desktop" -Filter *.log -ErrorAction SilentlyContinue | Copy-Item -Destination $out
+Get-Content "$out/*.log" -ErrorAction SilentlyContinue
+if ($app.HasExited) { throw "Nook closed by itself with code $($app.ExitCode)" }
+if (($windows | Where-Object { $_ -like '*(visible)*' }).Count -lt 3) { throw 'Expected the app, the widgets and the overlay to be visible' }
+
+# A crash must not cost anyone their taskbar: hide it, kill Nook, start it again with the setting off.
+$state = "$env:APPDATA/app.nook.desktop/state.json"
+Stop-Process -Id $app.Id -Force; Start-Sleep 3
+$s = Get-Content $state -Raw | ConvertFrom-Json
+$s.parts.replaceTaskbar = $true
+$s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+$app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
+Shot '3-no-taskbar'
+if ([Win]::TaskbarVisible()) { throw 'The taskbar was not hidden' }
+Stop-Process -Id $app.Id -Force; Start-Sleep 2
+$s.parts.replaceTaskbar = $false
+$s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+$app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
+if (-not [Win]::TaskbarVisible()) { throw 'The taskbar did not come back after a crash' }
+Shot '4-taskbar-back'
+Stop-Process -Id $app.Id -Force
+'Smoke test passed'

@@ -116,19 +116,25 @@ test('notes and boards are kept', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(area.x + 300, area.y + 220, { steps: 8 });
   await page.mouse.up();
-  await expect(page.locator('.list')).toContainText('1 things');
+  await expect(page.locator('.list')).toContainText('1 thing');
   await page.waitForTimeout(600);
   await page.reload();
   await go(page, 'Space');
   await expect(page.getByLabel('Page title')).toHaveValue('Window garden');
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Page title')).toHaveValue('Window garden');
+  await page.getByRole('button', { name: 'Delete page' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('This is your space')).toBeVisible();
   await page.getByRole('button', { name: 'Draw', exact: true }).click();
-  await expect(page.locator('.list')).toContainText('1 things');
+  await expect(page.locator('.list')).toContainText('1 thing');
   await page.getByRole('button', { name: 'Eraser' }).click();
   await page.mouse.move(area.x + 200, area.y + 170);
   await page.mouse.click(area.x + 200, area.y + 170);
   await expect(page.locator('.list')).toContainText('Empty');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.list')).toContainText('1 things');
+  await expect(page.locator('.list')).toContainText('1 thing');
 });
 
 test('a picture on the board loses its background', async ({ page }) => {
@@ -141,7 +147,7 @@ test('a picture on the board loses its background', async ({ page }) => {
     return c.toDataURL().split(',')[1];
   });
   await page.locator('.board input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-  await expect(page.locator('.list')).toContainText('1 things');
+  await expect(page.locator('.list')).toContainText('1 thing');
   const area = (await page.getByLabel('Drawing area').boundingBox())!;
   await page.mouse.click(area.x + 150, area.y + 160);
   await page.getByRole('button', { name: 'Remove background' }).click();

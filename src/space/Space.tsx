@@ -5,6 +5,7 @@ import { doc } from '../core/docs';
 import { state } from '../core/store';
 import { dayKey, weekOf } from '../core/time';
 import { SCENES, type SceneId } from '../core/types';
+import { ask } from '../ui/Ask';
 import { AddField, Chip } from '../ui/bits';
 import { Dots } from '../ui/Dots';
 import { Icon } from '../ui/Icon';
@@ -36,7 +37,7 @@ function Write() {
           {covers && <div class="covers">{SCENES.map((s) => <button key={s} aria-label={s} onClick={() => { set({ cover: s }); setCovers(false); }}><Thumb scene={s} /></button>)}</div>}
           <input class="title" value={page.title} placeholder="Untitled" maxLength={80} aria-label="Page title" onInput={(e) => set({ title: e.currentTarget.value })} />
           <div class="row">{STAGES.map((s) => <Chip key={s} on={page.stage === s} onClick={() => set({ stage: s })}>{s}</Chip>)}
-            <button class="ghost push" aria-label="Delete page" onClick={() => { if (confirm(`Delete “${page.title || 'Untitled'}”?`)) save(pages.filter((p) => p !== page)); }}><Icon name="trash" size={16} /></button></div>
+            <button class="ghost push" aria-label="Delete page" onClick={() => { void ask(`Delete “${page.title || 'Untitled'}”?`, 'Delete').then((ok) => { if (ok) save(value.value.filter((p) => p.id !== page.id)); }); }}><Icon name="trash" size={16} /></button></div>
           <textarea value={page.text} placeholder="Write something" aria-label="Page text" onInput={(e) => set({ text: e.currentTarget.value })} />
         </article>
       ) : <article class="card blank"><b>This is your space</b><p>Notes, plans and half-finished ideas live here, only on this PC.</p><button class="primary" onClick={add}>New page</button></article>}
@@ -54,10 +55,10 @@ function Draw() {
   return (
     <>
       <aside class="card"><Switcher />
-        <div class="list">{boards.map((b) => <button key={b.id} class={b.id === board.id ? 'on' : ''} onClick={() => setOpen(b.id)}><i class="paper" data-paper={b.paper} /><span><b>{b.name}</b><small>{b.items.length ? `${b.items.length} things` : 'Empty'}</small></span></button>)}</div>
+        <div class="list">{boards.map((b) => <button key={b.id} class={b.id === board.id ? 'on' : ''} onClick={() => setOpen(b.id)}><i class="paper" data-paper={b.paper} /><span><b>{b.name}</b><small>{b.items.length ? `${b.items.length} thing${b.items.length > 1 ? 's' : ''}` : 'Empty'}</small></span></button>)}</div>
         <button class="chip wide" onClick={() => { const b = newBoard(`Board ${boards.length + 1}`); save([b, ...boards]); setOpen(b.id); }}>New board</button></aside>
       <BoardView key={board.id} board={board} onChange={(b) => save(boards.map((o) => (o.id === b.id ? b : o)))}
-        onDelete={boards.length > 1 ? () => { if (confirm(`Delete “${board.name}”?`)) save(boards.filter((b) => b !== board)); } : undefined} />
+        onDelete={boards.length > 1 ? () => { void ask(`Delete “${board.name}”?`, 'Delete').then((ok) => { if (ok) save(value.value.filter((b) => b.id !== board.id)); }); } : undefined} />
     </>
   );
 }

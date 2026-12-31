@@ -8,6 +8,7 @@ import { clockText } from '../core/time';
 import { BREEDS, EFFECTS, MATERIALS, SCENES, WIDGETS, type CatMode, type MainTab, type State, type WidgetId } from '../core/types';
 import { SCENE_INFO } from '../scenes';
 import { addTask, AddField, CAT_MODES, CatSprite, Chip, feedCat, TaskList, Toggle } from '../ui/bits';
+import { AskDialog } from '../ui/Ask';
 import { Dots } from '../ui/Dots';
 import { Icon } from '../ui/Icon';
 import { Thumb } from '../ui/Thumb';
@@ -195,6 +196,7 @@ export function Main() {
   const act = (a: 'minimize' | 'maximize' | 'close') => () => { void backend().windowAction(a); };
   return (
     <div class="main">
+      <AskDialog />
       <div class="titlebar" data-tauri-drag-region>
         <button aria-label="Minimise" onClick={act('minimize')}><Icon name="min" size={14} /></button><button aria-label="Maximise" onClick={act('maximize')}><Icon name="max" size={12} /></button><button aria-label="Close" onClick={act('close')}><Icon name="close" size={14} /></button>
       </div>

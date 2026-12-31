@@ -148,3 +148,4 @@ textarea { width: 100%; border: 0; outline: 0; background: none; color: inherit;
 .n-grid { grid-template-columns: repeat(5, 1fr); } .n-body .empty { padding: 10px 2px; }
 @media (max-width: 860px) { .main section.space { grid-template: auto minmax(440px, 1fr) / 1fr; } .tabs { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; } .days { grid-template-columns: repeat(7, 130px); overflow: auto; } }
 textarea:focus-visible { outline: none; } .page textarea { overflow: auto; scrollbar-width: thin; }
+.ask { width: min(360px, 90vw); margin: auto; padding: 24px; border: 1px solid var(--edge); border-radius: 22px; background: #17181e; color: #fff; } .ask p { margin-bottom: 18px; color: #fff; font-size: 16px; } .ask::backdrop { background: rgb(0 0 0 / .5); }
