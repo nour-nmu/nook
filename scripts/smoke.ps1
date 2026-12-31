@@ -50,7 +50,8 @@ $app.Refresh()
 # Memory of Nook and the browser processes it started, without what they share.
 $all = Get-CimInstance Win32_Process
 $ids = @($app.Id)
-do { $more = @($all | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object { [int]$_.ProcessId }); $ids += $more } while ($more)
+$web = $all | Where-Object Name -EQ 'msedgewebview2.exe'
+do { $more = @($web | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object { [int]$_.ProcessId }); $ids += $more } while ($more)
 $private = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $ids }
 $private | ForEach-Object { $id = $_.IDProcess; $kind = if (($all | Where-Object ProcessId -EQ $id).CommandLine -match '--type=([\w-]+)') { $Matches[1] } else { $_.Name }; "$([int]($_.WorkingSetPrivate / 1MB)) MB  $kind" } | Tee-Object "$out/memory.txt"
 "Total: $([int](($private | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB)) MB" | Tee-Object "$out/memory.txt" -Append
