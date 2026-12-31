@@ -118,10 +118,11 @@ function Widgets() {
       <div class="widget-grid">{WIDGETS.map((id) => {
         const { name, hint, Body } = WIDGET_INFO[id];
         return (
-          <button key={id} class={`card pick ${placed(id) ? 'on' : ''}`} aria-pressed={placed(id)} aria-label={name} onClick={() => flip(id)}>
+          <div key={id} class={`card pick ${placed(id) ? 'on' : ''}`}>
+            <button class="cover-all" aria-pressed={placed(id)} aria-label={name} onClick={() => flip(id)} />
             <div class={`sample w-${id}`} inert><Body /></div>
             <footer><span><b>{name}</b><small>{hint}</small></span><Icon name={placed(id) ? 'check' : 'plus'} /></footer>
-          </button>
+          </div>
         );
       })}</div>
       <div class="cards even">
@@ -184,7 +185,7 @@ const VIEWS = { home: Home, space: Space, focus: Focus, cat: CatTab, widgets: Wi
 function Welcome() {
   const done = () => { firstRun.value = false; };
   return <section><h1>Welcome. Pick a look.</h1><p>Your wallpaper, widgets, cursor and cat change together. You can switch any time, and nothing about your PC is changed for good.</p>
-    <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><button class="primary" onClick={done}>Keep this one</button></section>;
+    <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><button class="primary fit" onClick={done}>Keep this one</button></section>;
 }
 
 export function Main() {

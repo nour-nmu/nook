@@ -10,7 +10,7 @@ const PATHS = {
   palette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-.8-1.6.2-3 2-3H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10ZM7.5 12v.01M9.5 7.800v.01M14.5 7.800v.01',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   close: 'M6 6l12 12M18 6L6 18', min: 'M6 12h12', max: 'M6 6h12v12H6z', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.5 4.500L19 7.5',
-  start: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  start: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
   cursor: 'M6 4l12 7-5.5 1.500L10 18z', pen: 'M4 20l1-4L16 5l3 3L8 19z', text: 'M5 7V5h14v2M12 5v14M9.5 19h5', note: 'M5 5h14v9l-5 5H5zM14 19v-5h5',
   arrow: 'M6 18L18 6M9 6h9v9', box: 'M5 5h14v14H5z', circle: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z', eraser: 'M8 19l-4-4L14 5l6 6-8 8zM9 10l6 6', undo: 'M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16.5 16.500L21 21',

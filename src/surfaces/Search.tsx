@@ -17,7 +17,7 @@ export function Search({ onHide }: { onHide?: () => void }) {
 
   useEffect(() => {
     const reset = () => { setQuery(''); setAt(0); input.current?.focus(); };
-    reset();
+    input.current?.focus();
     backend().on('search-open', reset);
   }, []);
   useEffect(() => {

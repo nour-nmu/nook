@@ -14,14 +14,23 @@ const cover = (hue: number): string => 'data:image/svg+xml,' + encodeURIComponen
 const appIcon = (letter: string, hue: number): string => 'data:image/svg+xml,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="hsl(${hue} 62% 52%)"/><text x="32" y="44" font-family="sans-serif" font-weight="700" font-size="34" fill="#fff" text-anchor="middle">${letter}</text></svg>`);
 
-function read(): Partial<State> | null {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<State> | null; } catch { return null; }
-}
+/** Storage that falls back to memory where the browser forbids it, as in a sandboxed page. */
+const memory = new Map<string, string>();
+const read = <T,>(key: string): T | null => {
+  let raw = memory.get(key) ?? null;
+  try { raw = localStorage.getItem(key) ?? raw; } catch { /* use memory */ }
+  return raw ? (JSON.parse(raw) as T) : null;
+};
+const write = (key: string, value: unknown): void => {
+  const raw = JSON.stringify(value);
+  memory.set(key, raw);
+  try { localStorage.setItem(key, raw); } catch { /* use memory */ }
+};
 
 export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' | 'close') => void): Backend {
   const listeners: { [K in keyof Events]?: ((p: Events[K]) => void)[] } = {};
   const emit = <K extends keyof Events>(k: K, p: Events[K]) => listeners[k]?.forEach((fn) => fn(p));
-  let saved = read();
+  let saved = read<Partial<State>>(KEY);
   let track = 0;
   const load = (i: number, playing: boolean): Media => {
     track = (i + TRACKS.length) % TRACKS.length;
@@ -52,7 +61,7 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
     stateGet: async () => saved,
     async statePatch(p) {
       saved = { ...saved, ...p };
-      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private mode: keep it in memory */ }
+      write(KEY, saved);
       emit('state', saved as State);
     },
     mediaGet: async () => song,
@@ -76,8 +85,8 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
       return `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]${l}`;
     }).join('\n'),
     weatherGet: async (city) => (city ? { place: city, tempC: 12, code: 61 } : null),
-    docGet: async (name) => JSON.parse(localStorage.getItem(`nook-${name}`) ?? 'null'),
-    async docPut(name, value) { localStorage.setItem(`nook-${name}`, JSON.stringify(value)); emit('doc', { name, value }); },
+    docGet: async (name) => read(`nook-${name}`),
+    async docPut(name, value) { write(`nook-${name}`, value); emit('doc', { name, value }); },
     clipsGet: async () => clips,
     async clipUse(id) { const c = clips.find((o) => o.id === id); if (c) await navigator.clipboard?.writeText(c.text).catch(() => {}); },
     async clipsClear() { clips = []; emit('clips', clips); },

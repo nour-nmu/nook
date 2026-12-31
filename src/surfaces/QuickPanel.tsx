@@ -9,7 +9,7 @@ import { useClock } from '../widgets';
 const POWER: [PowerAction, string][] = [['lock', 'Lock'], ['sleep', 'Sleep'], ['restart', 'Restart'], ['shutdown', 'Shut down']];
 
 function Slider({ icon, label, value, onInput }: { icon: IconName; label: string; value: number; onInput: (v: number) => void }) {
-  return <label class="slider" style={{ '--v': `${value * 100}%` }}><Icon name={icon} size={16} /><span>{label}</span><input type="range" min="0" max="100" value={Math.round(value * 100)} aria-label={label} onInput={(e) => onInput(Number(e.currentTarget.value) / 100)} /></label>;
+  return <label class={`slider ${value > 0.42 ? 'full' : ''}`} style={{ '--v': `${value * 100}%` }}><Icon name={icon} size={16} /><span>{label}</span><input type="range" min="0" max="100" value={Math.round(value * 100)} aria-label={label} onInput={(e) => onInput(Number(e.currentTarget.value) / 100)} /></label>;
 }
 
 export function QuickPanel({ onClose }: { onClose: () => void }) {

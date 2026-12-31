@@ -97,10 +97,10 @@ test('the focus timer counts down and the cat announces the end', async ({ page 
   await go(page, 'Focus');
   await main(page).getByRole('button', { name: '15 min' }).click();
   await main(page).getByRole('button', { name: 'Start' }).click();
-  await page.clock.runFor(61_000);
+  await page.clock.fastForward(61_000);
   await expect(main(page).getByRole('img', { name: /^13:5\d$/ })).toBeVisible();
   await page.clock.fastForward(15 * 60_000);
-  await page.clock.runFor(2000);
+  await page.clock.runFor(1500);
   await expect(page.locator('.notch')).toContainText('Time’s up');
 });
 
