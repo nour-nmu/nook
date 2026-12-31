@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { state } from '../core/store';
+import { covered, state } from '../core/store';
 import { createEffect, SCENE_INFO } from '../scenes';
 import { sceneCanvas } from '../ui/theme';
 
@@ -37,7 +37,7 @@ export function Wallpaper() {
     size();
     addEventListener('resize', size);
     let frame = 0;
-    if (effect !== 'still' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (effect !== 'still' && !covered.value && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       let last = performance.now();
       const loop = (t: number) => {
         frame = requestAnimationFrame(loop);
@@ -50,7 +50,7 @@ export function Wallpaper() {
       frame = requestAnimationFrame(loop);
     }
     return () => { cancelAnimationFrame(frame); removeEventListener('resize', size); };
-  }, [effect, scene]);
+  }, [effect, scene, covered.value]);
 
   return <div class="layer wallpaper"><canvas ref={base} /><canvas ref={weather} /></div>;
 }

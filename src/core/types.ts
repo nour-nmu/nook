@@ -29,6 +29,8 @@ export interface Habit { id: string; name: string; days: string[] }
 
 export interface State {
   version: 1;
+  /** False until the welcome screen has been answered. */
+  onboarded: boolean;
   look: string | null;
   scene: SceneId;
   effect: EffectId;

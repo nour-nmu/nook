@@ -3,7 +3,7 @@ import { BREED_NAMES } from '../cat/sprites';
 import { backend } from '../core/backend';
 import * as focus from '../core/focus';
 import { applyLook, CURSOR_COLORS, LOOKS, nextLook, type Look } from '../core/looks';
-import { firstRun, now, patch, state, tab } from '../core/store';
+import { now, patch, state, tab } from '../core/store';
 import { clockText } from '../core/time';
 import { BREEDS, EFFECTS, MATERIALS, SCENES, WIDGETS, type CatMode, type MainTab, type State, type WidgetId } from '../core/types';
 import { SCENE_INFO } from '../scenes';
@@ -46,7 +46,7 @@ function Home() {
   );
 }
 
-const SITES = ['TikTok', 'Instagram', 'YouTube Shorts', 'YouTube', 'Facebook', 'Reddit', 'Twitch', 'Netflix', 'Snapchat', 'Pinterest'];
+const SITES = ['TikTok', 'Instagram', 'YouTube', 'Facebook', 'Reddit', 'Twitch', 'Netflix', 'Snapchat', 'Pinterest'];
 function Focus() {
   const { focus: f, guard } = state.value;
   const sites = [...new Set([...SITES, ...guard.sites])];
@@ -184,7 +184,7 @@ function Settings() {
 const VIEWS = { home: Home, space: Space, focus: Focus, cat: CatTab, widgets: Widgets, looks: Looks, tools: Tools, boost: Boost, settings: Settings };
 
 function Welcome() {
-  const done = () => { firstRun.value = false; };
+  const done = () => { patch({ onboarded: true }); };
   return <section><h1>Welcome. Pick a look.</h1><p>Your wallpaper, widgets, cursor and cat change together. You can switch any time, and nothing about your PC is changed for good.</p>
     <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><button class="primary fit" onClick={done}>Keep this one</button></section>;
 }
@@ -200,8 +200,8 @@ export function Main() {
       <div class="titlebar" data-tauri-drag-region>
         <button aria-label="Minimise" onClick={act('minimize')}><Icon name="min" size={14} /></button><button aria-label="Maximise" onClick={act('maximize')}><Icon name="max" size={12} /></button><button aria-label="Close" onClick={act('close')}><Icon name="close" size={14} /></button>
       </div>
-      <main ref={scroller}>{firstRun.value ? <Welcome /> : <View />}</main>
-      {!firstRun.value && <nav class="tabs">{(Object.keys(TABS) as MainTab[]).map((t) => <button key={t} class={tab.value === t ? 'on' : ''} aria-current={tab.value === t ? 'page' : undefined} onClick={() => { tab.value = t; }}>{TABS[t]}</button>)}</nav>}
+      <main ref={scroller}>{!state.value.onboarded ? <Welcome /> : <View />}</main>
+      {state.value.onboarded && <nav class="tabs">{(Object.keys(TABS) as MainTab[]).map((t) => <button key={t} class={tab.value === t ? 'on' : ''} aria-current={tab.value === t ? 'page' : undefined} onClick={() => { tab.value = t; }}>{TABS[t]}</button>)}</nav>}
     </div>
   );
 }

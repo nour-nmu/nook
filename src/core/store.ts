@@ -13,7 +13,8 @@ export const cursor: { current: { x: number; y: number } | null } = { current: n
 /** Ticks once a second, aligned to the clock. */
 export const now = signal(Date.now());
 export const minute = computed(() => Math.floor(now.value / 60_000));
-export const firstRun = signal(false);
+/** True while a full-screen app hides the wallpaper. */
+export const covered = signal(false);
 export const clips = signal<Clip[]>([]);
 export const downloads = signal<Download[]>([]);
 export const call = signal<Call | null>(null);
@@ -34,6 +35,7 @@ export async function startStore(): Promise<void> {
   b.on('windows', (w) => { windows.value = w; });
   b.on('cursor', (c) => { cursor.current = c; });
   b.on('tab', (t) => { tab.value = t; });
+  b.on('covered', (c) => { covered.value = c; });
   b.on('clips', (c) => { clips.value = c; });
   b.on('downloads', (d) => { downloads.value = d; });
   b.on('call', (c) => { call.value = c; });
@@ -41,10 +43,7 @@ export async function startStore(): Promise<void> {
 
   const saved = await b.stateGet();
   state.value = hydrate(saved);
-  if (!saved) {
-    firstRun.value = true;
-    patch(state.value);
-  }
+  if (!saved) patch(state.value);
   const optional = <T,>(p: Promise<T>, set: (v: T) => void) => p.then(set, (e) => console.warn(e));
   void optional(b.mediaGet(), (m) => { media.value = m; });
   void optional(b.appsGet(), (a) => { apps.value = a; });

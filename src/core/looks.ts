@@ -36,6 +36,7 @@ export function defaultState(now = new Date()): State {
   const nextYear = new Date(now.getFullYear() + 1, 0, 1);
   return {
     version: 1,
+    onboarded: false,
     look: first.id, scene: first.scene, effect: first.effect, material: first.material, cursor: null,
     widgets: [
       { id: 'clock', x: 0.015, y: 0.04 }, { id: 'music', x: 0.015, y: 0.27 }, { id: 'habits', x: 0.015, y: 0.66 },
@@ -50,7 +51,7 @@ export function defaultState(now = new Date()): State {
     countdown: { label: 'New year', date: dayOf(nextYear) },
     photos: [], city: '',
     focus: { minutes: 25, endsAt: null, leftMs: null },
-    guard: { on: true, sites: ['TikTok', 'Instagram', 'YouTube Shorts', 'Facebook', 'Reddit', 'Twitch', 'Netflix'] },
+    guard: { on: true, sites: ['TikTok', 'Instagram', 'Facebook', 'Reddit', 'Twitch', 'Netflix'] },
     turbo: false,
   };
 }

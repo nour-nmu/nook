@@ -1,3 +1,46 @@
 # Nook
 
-Make your Windows desktop feel like yours: looks, moving wallpapers, widgets, a dock, a notch with music and lyrics, and a cat.
+Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widgets, dock, cursor and cat change together.
+
+![Nook](docs/nook.png)
+
+## What it does
+
+- **Looks:** 12 looks to mix with 12 painted wallpapers, 9 materials, and rain, snow, fog, dust or fireflies.
+- **Notch:** move the mouse to the top of the screen for music with live lyrics, a volume for every app, a timer, tasks, the clipboard, a file shelf and shortcuts.
+- **Dock:** can replace the Windows taskbar. Right-click an app to pin it. Click the clock for sound, brightness, night light and power.
+- **Widgets:** clock and weather, music, today, water, habits, moon, countdown and photos.
+- **Cat:** 15 breeds. It walks on your windows, follows the mouse or naps, and closes distracting tabs during a focus session.
+- **Space:** notes, an endless drawing and mood board with background removal, and a week planner.
+- **Tools:** search with Alt + Space, video downloads, reminders, a reading list, screen recording.
+- **Boost:** clean up, see what fills your drive, uninstall apps, turbo mode for games.
+
+## Install
+
+1. Open the latest run under **Actions**, then **Build**, and download **Nook-Setup** at the bottom.
+2. Unzip it and run the setup. Windows 10 or 11, 64-bit.
+3. The app is not signed, so Windows shows "Windows protected your PC". Press **More info**, then **Run anyway**.
+
+To go back: **Settings**, **Quit Nook and restore my desktop**. Uninstall it from Windows Settings like any other app.
+
+Video downloads need [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`winget install yt-dlp`).
+
+## Privacy
+
+Everything stays on your PC. Nook contacts lrclib.net (song name and artist, for lyrics) and open-meteo.com (your city, for weather), and you can turn both off. Clipboard history is never written to disk.
+
+## Develop
+
+Needs Node 22 and Rust. On Windows also the Visual Studio C++ build tools.
+
+```sh
+npm ci
+npm run dev                          # the whole desktop in a browser, with sample data
+npm test                             # logic
+npm run test:e2e                     # clicks through the app
+cd src-tauri && cargo test -p nook-core
+npx tauri dev                        # the real app, on Windows
+npx tauri build                      # the installer
+```
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together, [docs/TOOLS.md](docs/TOOLS.md) the Windows features.

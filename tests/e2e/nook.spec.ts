@@ -29,6 +29,16 @@ test('a look changes scene, material, weather, cursor and cat, and survives a re
   await expect(page.locator('html')).toHaveAttribute('data-material', 'midnight');
 });
 
+test('the welcome screen waits until it is answered', async ({ page }) => {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText('Welcome. Pick a look.')).toBeVisible();
+  await page.reload();
+  await page.locator('.look').filter({ hasText: 'Northern sky' }).click();
+  await expect(page.locator('.tabs')).toBeVisible();
+  expect(await saved(page)).toMatchObject({ onboarded: true, scene: 'aurora' });
+});
+
 test('mixing your own leaves the preset', async ({ page }) => {
   await go(page, 'Looks');
   await page.getByRole('button', { name: 'Neon', exact: true }).click();

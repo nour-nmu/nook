@@ -69,5 +69,6 @@ $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
 $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar did not come back after a crash' }
 Shot '4-taskbar-back'
-Stop-Process -Id $app.Id -Force
+Start-Process $exe.FullName -ArgumentList '--quit' -Wait
+if (-not $app.WaitForExit(10000)) { throw 'Nook did not quit when asked' }
 'Smoke test passed'

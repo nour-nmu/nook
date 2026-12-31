@@ -11,7 +11,7 @@ function dockRect(): Rect | null {
   return box ? { x: box.x, y: box.y, w: box.width, h: box.height } : null;
 }
 
-export function Cat() {
+export function Cat({ floor }: { floor: number }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const brain = useRef(createBrain());
@@ -36,7 +36,7 @@ export function Cat() {
       const { cat } = state.peek();
       const dock = dockRect();
       const s = brain.current.step(dt, {
-        floorY: innerHeight, width: innerWidth, mode: cat.mode, mouse: cursor.current,
+        floorY: innerHeight - floor, width: innerWidth, mode: cat.mode, mouse: cursor.current,
         ledges: dock ? [dock, ...windows.peek()] : windows.peek(), catW: CAT_W * scale, catH: CAT_H * scale,
       });
       wrap.current.style.left = `${Math.round(s.x)}px`;
@@ -46,7 +46,7 @@ export function Cat() {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [scale]);
+  }, [scale, floor]);
 
   return (
     <div ref={wrap} data-hit class="cat" title={name} onClick={() => brain.current.pet()}>

@@ -24,7 +24,7 @@ Extends `ARCHITECTURE.md` with the same conventions. Types are in `src/core/type
 | `drives_get` / `usage_scan` | / `path` | `Drive[]` / 40 largest children of a folder |
 | `installed_get` / `uninstall` | / `id` | from the Uninstall registry keys / starts that app's own uninstaller, with its own prompts |
 
-Events: `clips: Clip[]`, `downloads: Download[]`, `message: Message`, `call: Call | null`, `guard: { site: string }`,
+Events: `covered: boolean` (wallpaper only, while a full-screen app hides it), `clips: Clip[]`, `downloads: Download[]`, `message: Message`, `call: Call | null`, `guard: { site: string }`,
 `shelf-drop: string[]` (paths dropped on the overlay window). Broadcast to all windows.
 
 - **Search window:** label `search`, 720x480, frameless, transparent, always on top, centred in the top third, hidden until

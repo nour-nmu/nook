@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { backend } from '../core/backend';
+import { backend, isTauri } from '../core/backend';
 import { doc } from '../core/docs';
 import * as focus from '../core/focus';
 import { now, patch, state } from '../core/store';
@@ -17,6 +17,8 @@ export function Overlay() {
   const { parts, focus: f, cat } = state.value;
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Stay above the Windows taskbar while it is there. Read every second, since it can move or hide itself.
+  const tray = isTauri && !parts.replaceTaskbar ? Math.max(0, screen.height - screen.availHeight) : 0;
   const [quick, setQuick] = useState(false);
 
   const finished = focus.isFinished(f, now.value);
@@ -42,5 +44,5 @@ export function Overlay() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  return <div class="layer overlay">{parts.notch && <Notch notice={notice} />}{parts.dock && <Dock onClock={() => setQuick(!quick)} />}{quick && <QuickPanel onClose={() => setQuick(false)} />}{parts.cat && <Cat />}</div>;
+  return <div class="layer overlay" style={{ '--tray': `${tray}px` }}>{parts.notch && <Notch notice={notice} />}{parts.dock && <Dock onClock={() => setQuick(!quick)} />}{quick && <QuickPanel onClose={() => setQuick(false)} />}{parts.cat && <Cat floor={tray} />}</div>;
 }

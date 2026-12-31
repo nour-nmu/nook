@@ -58,3 +58,12 @@ Everything else is opaque. Types are in `src/core/types.ts`.
   quit, on panic, and at next start after a crash. `replaceTaskbar` and `autostart` default to off.
 - Only lrclib.net and open-meteo.com are contacted, only for lyrics and weather. No telemetry.
 - A native failure is logged and degrades that one feature. It never panics across a command.
+
+## Behaviour worth knowing
+
+- Click-through is toggled with Win32 rather than `set_ignore_cursor_events`, which re-shows the window and would steal focus.
+- A drag that starts outside the overlay can still reach its hit rects, so files can be dropped on the notch.
+- `replaceTaskbar` only takes effect while the dock is on and the overlay page has reported its hit rects. Nobody ends up with neither bar.
+- `nook.exe --quit` restores the taskbar, cursors and power plan. The installer and uninstaller call it first.
+- The wallpaper, widgets, dock and cat live on the primary monitor only.
+- The log is `%APPDATA%\app.nook.desktop\nook.log`.
