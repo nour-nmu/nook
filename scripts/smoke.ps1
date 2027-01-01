@@ -10,9 +10,10 @@ function Measure-Nook($label, $app) {
   $ids = @($app.Id); $web = $all | Where-Object Name -EQ 'msedgewebview2.exe'
   do { $more = @($web | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object { [int]$_.ProcessId }); $ids += $more } while ($more)
   $busy = { (Get-Process -Id $ids -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
-  $from = & $busy; Start-Sleep 20; $cpu = ((& $busy) - $from) / 20 / [Environment]::ProcessorCount * 100
+  $each = { $t = @{}; Get-Process -Id $ids -ErrorAction SilentlyContinue | ForEach-Object { $t[$_.Id] = $_.TotalProcessorTime.TotalSeconds }; $t }
+  $was = & $each; $from = & $busy; Start-Sleep 20; $cpu = ((& $busy) - $from) / 20 / [Environment]::ProcessorCount * 100; $is = & $each
   $private = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $ids }
-  $parts = $private | ForEach-Object { $id = $_.IDProcess; $kind = if (($all | Where-Object ProcessId -EQ $id).CommandLine -match '--type=([\w-]+)') { $Matches[1] } else { $_.Name }; "$kind $([int]($_.WorkingSetPrivate / 1MB))" }
+  $parts = $private | ForEach-Object { $id = $_.IDProcess; $kind = if (($all | Where-Object ProcessId -EQ $id).CommandLine -match '--type=([\w-]+)') { $Matches[1] } else { $_.Name }; "$kind $([int]($_.WorkingSetPrivate / 1MB)) MB $([math]::Round(($is[[int]$id] - $was[[int]$id]) / 20 / [Environment]::ProcessorCount * 100, 2))%" }
   "${label}: $([int](($private | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB)) MB, $([math]::Round($cpu, 2))% CPU of $([Environment]::ProcessorCount) cores ($($parts -join ', '))" | Tee-Object "$out/memory.txt" -Append
 }
 
@@ -242,25 +243,38 @@ Add-Type -Name Under -Namespace Native -MemberDefinition @"
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
 [DllImport("user32.dll")] public static extern IntPtr SetParent(IntPtr h, IntPtr p);
+[DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+[DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint c, byte a, uint f);
 [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
 [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
 "@
 $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-$f = New-Object Windows.Forms.Form; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Bounds = $b; $f.BackColor = 'Purple'; $f.Opacity = 0.99; $f.ShowInTaskbar = $false
-$f.Add_Shown({
-  $desktop = [Native.Under]::FindWindow('Progman', $null)
-  $icons = [Native.Under]::FindWindowEx($desktop, [IntPtr]::Zero, 'SHELLDLL_DefView', $null)
-  [void][Native.Under]::SetWindowLong($f.Handle, -16, ([Native.Under]::GetWindowLong($f.Handle, -16) -band 0x7FFFFFFF) -bor 0x40000000)
-  [void][Native.Under]::SetParent($f.Handle, $desktop)
-  [void][Native.Under]::SetWindowPos($f.Handle, $icons, 0, 0, $b.Width, $b.Height, 0x70)
-})
-[Windows.Forms.Application]::Run($f)
+# It is a child window before anyone sees it, like those of real programs. Otherwise it would count as a full-screen app.
+$f = New-Object Windows.Forms.Form; $f.TopLevel = $false; $f.FormBorderStyle = 'None'; $f.Bounds = $b; $f.BackColor = 'Purple'
+$desktop = [Native.Under]::FindWindow('Progman', $null)
+$icons = [Native.Under]::FindWindowEx($desktop, [IntPtr]::Zero, 'SHELLDLL_DefView', $null)
+[void][Native.Under]::SetWindowLong($f.Handle, -20, [Native.Under]::GetWindowLong($f.Handle, -20) -bor 0x80000)
+[void][Native.Under]::SetLayeredWindowAttributes($f.Handle, 0, 255, 2)
+[void][Native.Under]::SetParent($f.Handle, $desktop)
+[void][Native.Under]::SetWindowPos($f.Handle, $icons, 0, 0, $b.Width, $b.Height, 0x70)
+"icons $icons, parent is the desktop: $([Native.Under]::GetParent($f.Handle) -eq $desktop)" | Set-Content "$PSScriptRoot/live.txt"
+[Windows.Forms.Application]::Run()
 '@ | Set-Content "$out/live.ps1"
 $live = Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', "$out/live.ps1" -PassThru; Start-Sleep 12
 Shot '4k-live-wallpaper'
 $seen = Spot '4k-live-wallpaper'
 if ($seen.R -le $seen.G -or $seen.B -le $seen.G) { throw "The live wallpaper of another program is not shown, the pixel is $seen" }
+Get-Content "$out/live.txt"
+# Everything that belongs on top of it still is: the icons on the left, the widgets on the right and the taskbar below.
+$shot = [Drawing.Bitmap]::new("$((Resolve-Path $out).Path)/4k-live-wallpaper.png")
+foreach ($area in @(@('icons', 10, 10, 60, 60), @('widgets', ($shot.Width - 250), 30, 200, 90), @('taskbar', 200, ($shot.Height - 40), 300, 30))) {
+  $name, $x0, $y0, $w, $h = $area; $other = 0; $all = 0
+  for ($x = $x0; $x -lt $x0 + $w; $x += 3) { for ($y = $y0; $y -lt $y0 + $h; $y += 3) { $all++; $p = $shot.GetPixel($x, $y); if ([math]::Abs($p.R - 128) + $p.G + [math]::Abs($p.B - 128) -gt 60) { $other++ } } }
+  "Over a live wallpaper, ${name}: $([int](100 * $other / $all))% drawn"
+  if ($other / $all -lt 0.1) { throw "The live wallpaper of another program hides the $name" }
+}
+$shot.Dispose()
 Stop-Process -Id $live.Id -ErrorAction SilentlyContinue; Start-Sleep 4
 
 # Calls, with a stand-in for Discord that has the same buttons: it rings, is accepted in the notch, and is left there.

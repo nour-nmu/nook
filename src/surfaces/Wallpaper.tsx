@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { backend } from '../core/backend';
 import { frames } from '../core/frames';
 import { covered, state } from '../core/store';
-import type { SceneId, SceneKey } from '../core/types';
+import type { EffectId, SceneId, SceneKey } from '../core/types';
 import { createEffect } from '../scenes';
 import { paint } from '../ui/painter';
 import { ownScene, painted, sceneInfo } from '../ui/theme';
 
 const FADE_MS = 900;
+/** These move less than a pixel per frame, so every other frame looks the same and costs half. */
+const SLOW: ReadonlySet<EffectId> = new Set(['calm', 'fog', 'fireflies']);
+const SLOW_REST_MS = 20;
 
 function Painted({ scene, onReady }: { scene: SceneId; onReady: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -74,7 +77,7 @@ function Weather() {
     };
     size();
     addEventListener('resize', size);
-    const stop = frames((dt, t) => { ctx.clearRect(0, 0, c.width, c.height); fx.step(ctx, dt, t); });
+    const stop = frames((dt, t) => { ctx.clearRect(0, 0, c.width, c.height); fx.step(ctx, dt, t); return SLOW.has(effect) ? SLOW_REST_MS : undefined; });
     return () => { stop(); removeEventListener('resize', size); };
   }, [effect, accent, rest]);
   return <canvas ref={ref} class={effect === 'still' ? 'off' : ''} />;

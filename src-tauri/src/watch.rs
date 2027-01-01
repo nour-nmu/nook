@@ -19,6 +19,9 @@ use crate::nook::{emit, emit_to, every, Nook};
 /// 60 Hz. The standard library sleeps on a high-resolution timer, so this is not rounded up to the system tick.
 const FRAME: Duration = Duration::from_micros(16_667);
 
+/// How many looks are skipped while the mouse rests.
+const RESTING: u8 = 5;
+
 /// The cat and the notch need to know where the pointer is, but not at every frame.
 const REPORT: Duration = Duration::from_millis(33);
 
@@ -50,6 +53,9 @@ struct Pointer {
     sent: Option<(i32, i32)>,
     sent_at: Option<Instant>,
     held: bool,
+    /// Where the pointer was at the last look, and how many looks it has been skipped since.
+    at: (i32, i32),
+    skipped: u8,
     /// Whether the overlay was under the pointer when the button went down.
     on_overlay: bool,
 }
@@ -63,6 +69,12 @@ impl Pointer {
         }
         let Some(cursor) = input::cursor() else { return };
         let held = input::button_down();
+        // While the mouse rests only the page can change what is under it, and that can wait a moment.
+        if cursor == self.at && held == self.held && self.skipped < RESTING {
+            self.skipped += 1;
+            return;
+        }
+        (self.at, self.skipped) = (cursor, 0);
         let pressed = held && !self.held;
         self.held = held;
         for (surface, hwnd) in [&nook.desktop, &nook.overlay].into_iter().zip(visible) {

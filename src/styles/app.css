@@ -93,7 +93,7 @@ input[role='switch']:checked { background: var(--accent); } input[role='switch']
 .n-pill { display: flex; align-items: center; justify-content: center; gap: 9px; height: 34px; padding: 0 14px; font-size: 13px; } .n-pill span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .n-pill img { width: 20px; height: 20px; border-radius: 6px; }
 .notch:not(.live) .n-pill { display: none; }
 .bars { display: flex; align-items: center; gap: 2px; height: 12px; } .bars i { width: 2.5px; height: 100%; border-radius: 2px; background: #fff; animation: bar .9s infinite alternate ease-in-out; } .bars i:nth-child(2) { animation-delay: -.5s; } .bars i:nth-child(3) { animation-delay: -.25s; }
-@keyframes bar { from { height: 25%; } }
+@keyframes bar { from { transform: scaleY(.25); } }
 .n-body { width: 440px; padding: 8px 18px 18px; animation: appear .3s; } @keyframes appear { from { opacity: 0; } } .n-body nav { display: flex; gap: 4px; margin: 0 0 8px -6px; } .n-body nav .end { margin-left: auto; } .n-body nav button { color: var(--soft); } .n-body nav .on { color: #fff; }
 .n-music { display: grid; gap: 8px; } .n-music header img { width: 58px; height: 58px; border-radius: 13px; } .n-music b { font-size: 16px; } .n-time { display: flex; align-items: center; gap: 11px; font-variant-numeric: tabular-nums; }
 .n-lyric { display: grid; gap: 2px; min-height: 42px; } .n-lyric p { color: #fff; font-size: 16px; font-weight: 600; }
