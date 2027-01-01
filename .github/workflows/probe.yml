@@ -28,13 +28,16 @@ jobs:
           '{"AppVersion":"2.0.0.0","Title":"Purple","Type":1,"FileName":"index.html","Arguments":"","IsAbsolutePath":false}' | Set-Content wall/LivelyInfo.json
           (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; Look '0-before'
           Start-Process $lively.FullName; Start-Sleep 25; Look '1-lively-started'
-          $cu = Get-ChildItem $lively.DirectoryName -Recurse -Filter 'Livelycu.exe' | Select-Object -First 1
-          $tool = if ($cu) { $cu.FullName } else { $lively.FullName }
-          Start-Process $tool -ArgumentList 'setwp', '--file', "`"$PWD\wall`""; Start-Sleep 15
-          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; Look '2-lively-wallpaper'
-          Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper", "$env:LOCALAPPDATA/Packages/*ively*" -Recurse -ErrorAction SilentlyContinue | Where-Object Extension -In '.txt', '.log', '.json' | Select-Object -First 40 | ForEach-Object { "FILE $($_.FullName)" }
-          Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper" -Recurse -Include *.txt, *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -Last 40 | ForEach-Object { "LLOG $_" } }
-          & $tool --help 2>&1 | ForEach-Object { "HELP $_" }
+          $lib = Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper/Library/wallpapers" -Directory
+          $lib | ForEach-Object { $j = Get-Content "$_/LivelyInfo.json" -Raw | ConvertFrom-Json; "LIVELY $($_.Name) $($j.Title) type $($j.Type) $($j.FileName)" }
+          $mine = "$env:LOCALAPPDATA\Lively Wallpaper\Library\wallpapers\purple"; Copy-Item wall $mine -Recurse
+          $logs = { Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper/Logs" -Recurse -File | ForEach-Object { Get-Content $_ } | Where-Object { $_ -notmatch 'Loaded wallpaper' } | Select-Object -Skip $script:seen | ForEach-Object { $script:seen++; "LLOG $_" } }
+          $script:seen = 0; & $logs | Out-Null
+          $n = 0
+          foreach ($how in @(@('setwp', '--file', $mine), @('setwp', '--file', "$mine\index.html", '--monitor', '1'), @('setwp', '--file', $lib[0].FullName))) {
+            $n++; "LIVELY try $n"; $r = & $lively.FullName @how 2>&1 | Out-String; "LIVELY said $r code $LASTEXITCODE"; Start-Sleep 12; & $logs; Look "2-try-$n"
+          }
+          Get-Content "$env:LOCALAPPDATA/Lively Wallpaper/WallpaperLayout.json" | ForEach-Object { "LLOG layout $_" }
           Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
           $nook = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
           $state = "$env:APPDATA/app.nook.desktop/state.json"
