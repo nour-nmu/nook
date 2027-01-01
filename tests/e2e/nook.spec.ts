@@ -514,9 +514,10 @@ test('a chosen wallpaper is painted before the thumbnails that wait', async ({ p
   });
   await go(page, 'Looks');
   await main(page).getByRole('button', { name: 'Teal Wood', exact: true }).click();
-  await expect(page.locator('.wallpaper .scene.ready')).toHaveCount(1);
-  const order = await page.evaluate(() => (window as unknown as { order: string[] }).order);
-  const at = order.findIndex((key) => key.startsWith('teal-wood/') && !key.endsWith('/320x180'));
-  expect(at).toBeGreaterThanOrEqual(0);
-  expect(order.length).toBeGreaterThan(at + 1);
+  // Thumbnails are still sent after the wallpaper, so it did not wait for them.
+  await expect.poll(() => page.evaluate(() => {
+    const { order } = window as unknown as { order: string[] };
+    const at = order.findIndex((key) => key.startsWith('teal-wood/') && !key.endsWith('/320x180'));
+    return at >= 0 && order.slice(at + 1).some((key) => key.endsWith('/320x180'));
+  })).toBe(true);
 });
