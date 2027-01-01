@@ -60,6 +60,11 @@ impl Tools {
         }
     }
 
+    /// `%APPDATA%`, where Nook has its own folder.
+    pub fn roaming(&self) -> PathBuf {
+        self.data_dir.parent().map(PathBuf::from).unwrap_or_default()
+    }
+
     pub fn update_dir(&self) -> PathBuf {
         self.data_dir.join("update")
     }

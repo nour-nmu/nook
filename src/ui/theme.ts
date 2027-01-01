@@ -1,4 +1,5 @@
 import { effect } from '@preact/signals';
+import { desk } from '../core/desk';
 import { state } from '../core/store';
 import type { FontId, Own, SceneId, SceneKey } from '../core/types';
 import { SCENE_INFO } from '../scenes';
@@ -17,32 +18,35 @@ export const painted = (key: SceneKey): SceneId => (key in SCENE_INFO ? (key as 
 export const sceneInfo = (key: SceneKey): { name: string; accent: string; tint: string; dark: string } =>
   ownScene(key) ?? SCENE_INFO[painted(key)];
 
-async function small(key: SceneKey): Promise<CanvasImageSource> {
-  const own = ownScene(key);
-  if (!own) return thumb(painted(key));
+/** The colours of what is behind the widgets: Nook's wallpaper, or the user's own in Windows. */
+export const backdrop = (): { accent: string; tint: string; dark: string } =>
+  (!state.value.parts.wallpaper && desk.value) || sceneInfo(state.value.scene);
+
+async function small(picture: string | null, key: SceneKey): Promise<CanvasImageSource> {
+  if (!picture) return thumb(painted(key));
   const img = new Image();
-  img.src = own.thumb;
+  img.src = picture;
   await img.decode();
   return img;
 }
 
 /** Webviews cannot blur what lies behind their own window, so glass is a blurred copy of the wallpaper pinned to the screen. */
-async function blurred(key: SceneKey): Promise<string> {
+async function blurred(picture: string | null, key: SceneKey): Promise<string> {
   const c = document.createElement('canvas');
   c.width = 320; c.height = 180;
   const ctx = c.getContext('2d');
   if (!ctx) return 'none';
   ctx.filter = 'blur(9px) saturate(1.25)';
-  ctx.drawImage(await small(key), -12, -7, 344, 194);
+  ctx.drawImage(await small(picture, key), -12, -7, 344, 194);
   return `url(${c.toDataURL('image/jpeg', 0.85)})`;
 }
 
 export function startTheme(): void {
   const root = document.documentElement;
   const set = (name: string, value: string) => { if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value); };
-  let scene = '';
+  let shown = '';
   effect(() => {
-    const s = state.value, info = sceneInfo(s.scene);
+    const s = state.value, info = backdrop();
     root.dataset.material = s.material;
     set('--accent', s.style.accent ?? info.accent);
     set('--tint', info.tint);
@@ -50,8 +54,10 @@ export function startTheme(): void {
     set('--font', FONT[s.style.font]);
     set('--radius', `${s.style.radius}px`);
     set('--opacity', String(s.style.opacity));
-    if (s.scene === scene) return;
-    const mine = scene = s.scene;
-    blurred(mine).then((url) => { if (scene === mine) set('--blurred', url); }, console.warn);
+    const picture = (!s.parts.wallpaper && desk.value?.thumb) || ownScene(s.scene)?.thumb || null;
+    const mine = picture ?? s.scene;
+    if (mine === shown) return;
+    shown = mine;
+    blurred(picture, s.scene).then((url) => { if (shown === mine) set('--blurred', url); }, console.warn);
   });
 }

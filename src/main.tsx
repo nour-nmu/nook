@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import './styles/app.css';
+import { startDesk } from './core/desk';
 import { isTauri, setBackend } from './core/backend';
 import { startMusic } from './core/music';
 import { startStore } from './core/store';
@@ -21,6 +22,7 @@ async function boot(): Promise<void> {
   document.documentElement.dataset.surface = label;
   await startStore();
   startTheme();
+  if (label !== 'wallpaper') startDesk();
   if (label !== 'wallpaper') startMusic();
 
   switch (label) {

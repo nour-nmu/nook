@@ -8,11 +8,12 @@ use nook_core::media::{Media, MediaAction};
 use nook_core::net::Weather;
 use nook_core::state::State;
 use nook_core::stats::Stats;
+use tauri::ipc::Response;
 use tauri::{AppHandle, WebviewWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_LWIN;
 
 use crate::log::OrWarn;
-use crate::native::{apps, audio, input, media, system};
+use crate::native::{apps, audio, backdrop, input, media, system};
 use crate::nook::{self, emit, emit_to, Nook};
 use crate::{lock, net};
 
@@ -129,6 +130,12 @@ pub async fn weather_get(app: AppHandle, city: String) -> Reply<Option<Weather>>
 #[tauri::command]
 pub async fn stats_get(app: AppHandle) -> Reply<Stats> {
     run(app, |_, nook| system::stats(&mut lock(&nook.tools.cpu)).map_err(|e| e.to_string())).await?
+}
+
+/// The picture Windows itself shows behind the icons, as the bytes of an image file.
+#[tauri::command]
+pub async fn desk_get(app: AppHandle) -> Reply<Response> {
+    run(app, |_, nook| backdrop::current(&nook.tools.roaming()).bytes().map(Response::new)).await?
 }
 
 #[tauri::command(async)]

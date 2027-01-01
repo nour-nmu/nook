@@ -204,6 +204,23 @@ if ((Get-ItemProperty $run).Nook -notlike '*--autostart*') { throw 'The update l
 "Updated by itself: $($new.CommandLine)" | Tee-Object "$out/blinks.txt" -Append
 Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
 
+# Only widgets, on the wallpaper from Windows, which then changes while Nook runs.
+Add-Type '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint what, uint n, string path, uint flags);' -Name Desk -Namespace Native
+function Spot($name) { $i = New-Object Drawing.Bitmap "$out/$name.png"; $p = $i.GetPixel(300, 100); $i.Dispose(); $p }
+Stop-Process -Id $app.Id -Force; Start-Sleep 2
+$s = Get-Content $state -Raw | ConvertFrom-Json
+$s.parts.wallpaper = $false
+$s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+$app = Start-Process $exe.FullName -ArgumentList '--autostart' -PassThru; Start-Sleep 12
+Shot '4i-windows-wallpaper'
+$seen = Spot '4i-windows-wallpaper'
+if ($seen.B -le $seen.R) { throw "The Windows wallpaper is not shown, the pixel is $seen" }
+$green = New-Object Drawing.Bitmap 1600, 900; $g = [Drawing.Graphics]::FromImage($green); $g.Clear([Drawing.Color]::SeaGreen); $green.Save("$env:RUNNER_TEMP/green.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $g.Dispose(); $green.Dispose()
+[void][Native.Desk]::SystemParametersInfo(20, 0, "$env:RUNNER_TEMP\green.bmp", 3); Start-Sleep 8
+Shot '4j-windows-wallpaper-changed'
+$seen = Spot '4j-windows-wallpaper-changed'
+if ($seen.G -le $seen.R -or $seen.G -le $seen.B) { throw "The changed Windows wallpaper is not shown, the pixel is $seen" }
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {

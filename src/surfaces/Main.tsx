@@ -17,7 +17,7 @@ import { Boost } from '../tools/Boost';
 import { Tools } from '../tools/Tools';
 import { WIDGET_INFO } from '../widgets';
 import { placeOf } from '../widgets/extra';
-import { LookCard, Looks } from './Looks';
+import { keepWindows, LookCard, Looks } from './Looks';
 
 const TABS: Record<MainTab, string> = { home: 'Home', space: 'Space', focus: 'Focus', cat: 'Cat', widgets: 'Widgets', looks: 'Looks', tools: 'Tools', boost: 'Boost', settings: 'Settings' };
 
@@ -142,7 +142,7 @@ function Widgets() {
 }
 
 const PARTS: [keyof State['parts'], string, string?][] = [
-  ['wallpaper', 'Moving wallpaper', 'Switch this off first if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Nook’s dock', 'An extra bar with your apps. Your own taskbar stays'],
+  ['wallpaper', 'Nook’s wallpaper', 'Off shows your own Windows wallpaper. Also try that if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Nook’s dock', 'An extra bar with your apps. Your own taskbar stays'],
   ['replaceTaskbar', 'Hide the Windows taskbar', 'It comes back when you switch this off or quit Nook'], ['notch', 'Notch at the top of the screen'], ['cat', 'Cat on my desktop'],
   ['search', 'Search with Alt + Space'], ['clipboard', 'Clipboard history', 'Kept in memory only, and gone when Nook closes'],
   ['messages', 'Messages in the notch', 'Shows Windows notifications. Windows may ask you to allow it'],
@@ -187,6 +187,7 @@ const VIEWS = { home: Home, space: Space, focus: Focus, cat: CatTab, widgets: Wi
 function Welcome() {
   const done = () => { patch({ onboarded: true }); };
   return <section><h1>Welcome. Pick a look.</h1><p>Your wallpaper, widgets and cat change together. You can switch any time, and nothing about your PC is changed for good.</p>
+    <div class="row"><button class="chip" onClick={() => { keepWindows(); done(); }}>Keep my own Windows wallpaper</button></div>
     <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><article class="card narrow"><Startup /></article><button class="primary fit" onClick={done}>Keep this one</button></section>;
 }
 

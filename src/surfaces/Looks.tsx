@@ -2,13 +2,14 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { clearCursor, setCursor, shapePath, useCursorFile, useShape } from '../core/cursors';
 import { applyLook, LOOKS, SWATCHES, type Look } from '../core/looks';
-import { addWallpaper, MAX_OWN, removeWallpaper, WALLPAPER_TYPES } from '../core/own';
+import { desk } from '../core/desk';
+import { addWallpaper, MAX_OWN, removeWallpaper, useScene, WALLPAPER_TYPES } from '../core/own';
 import { patch, state } from '../core/store';
 import { EFFECTS, FONTS, MATERIALS, SCENES, SHAPES, type FontId, type State, type Style } from '../core/types';
 import { SCENE_INFO } from '../scenes';
 import { CatSprite, Chip, FilePick, Slider, Toggle } from '../ui/bits';
 import { Icon } from '../ui/Icon';
-import { sceneInfo } from '../ui/theme';
+import { backdrop } from '../ui/theme';
 import { Thumb } from '../ui/Thumb';
 
 const title = (id: string) => id[0].toUpperCase() + id.slice(1);
@@ -44,24 +45,29 @@ function useTry(): [error: string, busy: boolean, run: (job: Promise<void>) => v
   }];
 }
 
+/** Nook draws no wallpaper, so the one from Windows shows. */
+export const keepWindows = () => patch({ parts: { ...state.value.parts, wallpaper: false } });
+
 function WallpaperCard() {
-  const s = state.value;
+  const s = state.value, nooks = s.parts.wallpaper;
+  const is = (scene: string) => nooks && s.scene === scene;
   const [error, busy, run] = useTry();
   return (
     <article class="card"><h2>Wallpaper</h2>
       <div class="scenes">
+        <button class={`windows ${nooks ? '' : 'on'}`} aria-pressed={!nooks} onClick={keepWindows}>{desk.value && <img class="thumb" src={desk.value.thumb} alt="" draggable={false} />}<span>My Windows wallpaper</span></button>
         {s.own.length < MAX_OWN && <FilePick class="tile" accept={WALLPAPER_TYPES} onFiles={([f]) => run(addWallpaper(f))}><Icon name="plus" />{busy ? 'Adding…' : 'Use my own'}<small>Picture or video</small></FilePick>}
         {s.own.map((o) => (
-          <div key={o.id} class="own"><button class={s.scene === o.id ? 'on' : ''} aria-pressed={s.scene === o.id} title={o.name} aria-label={`My wallpaper ${o.name}`} onClick={() => custom({ scene: o.id })}><Thumb scene={o.id} /></button>
+          <div key={o.id} class="own"><button class={is(o.id) ? 'on' : ''} aria-pressed={is(o.id)} title={o.name} aria-label={`My wallpaper ${o.name}`} onClick={() => useScene(o.id)}><Thumb scene={o.id} /></button>
             <button class="remove" aria-label={`Delete ${o.name}`} title="Delete" onClick={() => removeWallpaper(o.id)}><Icon name="close" size={12} /></button></div>))}
-        {SCENES.map((id) => <button key={id} class={s.scene === id ? 'on' : ''} aria-pressed={s.scene === id} title={SCENE_INFO[id].name} aria-label={SCENE_INFO[id].name} onClick={() => custom({ scene: id })}><Thumb scene={id} /></button>)}
+        {SCENES.map((id) => <button key={id} class={is(id) ? 'on' : ''} aria-pressed={is(id)} title={SCENE_INFO[id].name} aria-label={SCENE_INFO[id].name} onClick={() => useScene(id)}><Thumb scene={id} /></button>)}
       </div>
       {error && <p class="error" role="alert">{error}</p>}
-      <div class="mix">
+      {!nooks ? <p>Nook leaves the picture from your Windows settings alone. Your widgets take their colours from it, and a look only changes the widgets and the cat.</p> : <div class="mix">
         <b>Weather</b><div class="row">{EFFECTS.map((e) => <Chip key={e} on={s.effect === e} onClick={() => custom({ effect: e })}>{title(e)}</Chip>)}</div>
         <b>Darken</b><Slider label="Darken the wallpaper" max={70} value={Math.round(s.style.dim * 100)} unit="%" onInput={(v) => style({ dim: v / 100 })} />
         <b>Blur</b><Slider label="Blur the wallpaper" max={30} value={s.style.blur} unit=" px" onInput={(blur) => style({ blur })} />
-      </div>
+      </div>}
     </article>
   );
 }
@@ -98,7 +104,7 @@ function StyleCard() {
     <article class="card"><h2>Style</h2>
       <div class="mix">
         <b>Material</b><div class="row">{MATERIALS.map((m) => <Chip key={m} on={s.material === m} onClick={() => custom({ material: m })}><i class="swatch" data-material={m} />{title(m)}</Chip>)}</div>
-        <b>Accent</b><Swatches value={t.accent ?? sceneInfo(s.scene).accent} onPick={(accent) => style({ accent })}><Chip on={!t.accent} onClick={() => style({ accent: null })}>From the wallpaper</Chip></Swatches>
+        <b>Accent</b><Swatches value={t.accent ?? backdrop().accent} onPick={(accent) => style({ accent })}><Chip on={!t.accent} onClick={() => style({ accent: null })}>From the wallpaper</Chip></Swatches>
         <b>Font</b><div class="row">{FONTS.map((f) => <Chip key={f} on={t.font === f} onClick={() => style({ font: f })}>{FONT_NAMES[f]}</Chip>)}</div>
         <b>Corners</b><Slider label="Widget corners" max={40} value={t.radius} unit=" px" onInput={(radius) => style({ radius })} />
         <b>Solidity</b><Slider label="Widget solidity" min={20} max={100} value={Math.round(t.opacity * 100)} unit="%" onInput={(v) => style({ opacity: v / 100 })} />

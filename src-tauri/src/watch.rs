@@ -11,6 +11,7 @@ use tauri::AppHandle;
 use crate::keeper::{self, Keeper};
 use crate::lock;
 use crate::log::OrWarn;
+use crate::native::backdrop::{self, Backdrop};
 use crate::native::media::Reader;
 use crate::native::{apps, input, surface, window};
 use crate::nook::{emit, emit_to, every, Nook};
@@ -27,6 +28,9 @@ pub fn start(app: &AppHandle) {
 
     let mut shown: Vec<App> = Vec::new();
     every(app, Duration::from_millis(400), move |app, nook| step_apps(app, nook, &mut shown));
+
+    let mut shown = None;
+    every(app, Duration::from_secs(2), move |app, nook| step_backdrop(app, nook, &mut shown));
 
     let mut reader = Reader::default();
     every(app, Duration::from_millis(500), move |app, nook| step_media(app, nook, &mut reader));
@@ -93,6 +97,18 @@ fn step_apps(app: &AppHandle, nook: &Nook, shown: &mut Vec<App>) {
     if list != *shown {
         emit_to(app, "overlay", "apps", &list);
         *shown = list;
+    }
+}
+
+/// The widgets take their colours from the Windows wallpaper while Nook's is off.
+fn step_backdrop(app: &AppHandle, nook: &Nook, shown: &mut Option<Backdrop>) {
+    if nook.store.settings().wallpaper {
+        return *shown = None;
+    }
+    let now = backdrop::current(&nook.tools.roaming());
+    if shown.as_ref() != Some(&now) {
+        emit(app, "desk", ());
+        *shown = Some(now);
     }
 }
 

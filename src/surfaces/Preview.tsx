@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
+import { desk } from '../core/desk';
 import { state, windows } from '../core/store';
 import { Desktop } from './Desktop';
 import { Main } from './Main';
@@ -26,7 +27,7 @@ export function Preview() {
   }, [mode.value]);
   return (
     <>
-      {parts.wallpaper ? <Wallpaper /> : <div class="layer plain" />}
+      {parts.wallpaper ? <Wallpaper /> : <div class="layer plain" style={{ backgroundImage: desk.value && `url(${desk.value.thumb})` }} />}
       {parts.widgets && <Desktop />}
       {mode.value !== 'hidden' && <div ref={app} class={`preview-window ${mode.value}`}><Main /></div>}
       <Overlay />

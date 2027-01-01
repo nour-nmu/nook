@@ -28,6 +28,16 @@ const write = (key: string, value: unknown): void => {
   try { localStorage.setItem(key, raw); } catch { /* use memory */ }
 };
 
+/** Plays the wallpaper that somebody has in Windows. */
+async function windowsWallpaper(): Promise<ArrayBuffer> {
+  const c = new OffscreenCanvas(640, 360), g = c.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 640, 360);
+  ['#0b3d5c', '#1f8a8c', '#f2b36b'].forEach((color, i) => sky.addColorStop(i / 2, color));
+  g.fillStyle = sky; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = '#ffe2a8'; g.beginPath(); g.arc(470, 150, 60, 0, 7); g.fill();
+  return (await c.convertToBlob()).arrayBuffer();
+}
+
 export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' | 'close') => void): Backend {
   const listeners: { [K in keyof Events]?: ((p: Events[K]) => void)[] } = {};
   const emit = <K extends keyof Events>(k: K, p: Events[K]) => listeners[k]?.forEach((fn) => fn(p));
@@ -132,6 +142,7 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
     async mediaSave(bytes, ext) { const name = `${crypto.randomUUID()}.${ext}`; media.set(name, URL.createObjectURL(new Blob([bytes]))); return name; },
     async mediaDelete(name) { URL.revokeObjectURL(media.get(name) ?? ''); media.delete(name); },
     mediaUrl: (name) => media.get(name) ?? '',
+    deskGet: () => windowsWallpaper(),
     statsGet: async () => ({ cpu: 0.18 + 0.1 * Math.sin(Date.now() / 4000), memory: 0.54, uptimeMs: performance.now() + 7.4e6 }),
     updateGet: async () => update,
     async updateCheck() {
