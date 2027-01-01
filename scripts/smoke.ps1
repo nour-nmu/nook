@@ -2,8 +2,30 @@
 $ErrorActionPreference = 'Stop'
 $out = New-Item -ItemType Directory -Force smoke
 $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+function Installed { Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" -ErrorAction SilentlyContinue | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1 }
+
+# Nook and the browser processes it started: memory without what they share, and processor time while nobody does anything.
+function Measure-Nook($label, $app) {
+  $all = Get-CimInstance Win32_Process
+  $ids = @($app.Id); $web = $all | Where-Object Name -EQ 'msedgewebview2.exe'
+  do { $more = @($web | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object { [int]$_.ProcessId }); $ids += $more } while ($more)
+  $busy = { (Get-Process -Id $ids -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
+  $from = & $busy; Start-Sleep 20; $cpu = ((& $busy) - $from) / 20 / [Environment]::ProcessorCount * 100
+  $private = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $ids }
+  $parts = $private | ForEach-Object { $id = $_.IDProcess; $kind = if (($all | Where-Object ProcessId -EQ $id).CommandLine -match '--type=([\w-]+)') { $Matches[1] } else { $_.Name }; "$kind $([int]($_.WorkingSetPrivate / 1MB))" }
+  "${label}: $([int](($private | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB)) MB, $([math]::Round($cpu, 2))% CPU of $([Environment]::ProcessorCount) cores ($($parts -join ', '))" | Tee-Object "$out/memory.txt" -Append
+}
+
+# The newest release, to compare with and to install over, like somebody who updates.
+try { Invoke-WebRequest 'https://github.com/nour-nmu/nook/releases/latest/download/Nook-Setup.exe' -OutFile "$env:RUNNER_TEMP/old.exe" } catch { "No release to compare with: $_" }
+if (Test-Path "$env:RUNNER_TEMP/old.exe") {
+  Start-Process "$env:RUNNER_TEMP/old.exe" -ArgumentList '/S' -Wait
+  $app = Start-Process (Installed).FullName -PassThru; Start-Sleep 25
+  Measure-Nook "Released $((Installed).VersionInfo.ProductVersion)" $app
+}
 Start-Process $setup.FullName -ArgumentList '/S' -Wait
-$exe = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
+Remove-Item -Recurse -Force "$env:APPDATA/app.nook.desktop" -ErrorAction SilentlyContinue
+$exe = Installed
 if (-not $exe) { throw 'The installer did not install Nook' }
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -70,14 +92,7 @@ $windows | Tee-Object "$out/windows.txt"
 Start-Sleep 3
 Shot '2-notch'
 $app.Refresh()
-# Memory of Nook and the browser processes it started, without what they share.
-$all = Get-CimInstance Win32_Process
-$ids = @($app.Id)
-$web = $all | Where-Object Name -EQ 'msedgewebview2.exe'
-do { $more = @($web | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object { [int]$_.ProcessId }); $ids += $more } while ($more)
-$private = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $ids }
-$private | ForEach-Object { $id = $_.IDProcess; $kind = if (($all | Where-Object ProcessId -EQ $id).CommandLine -match '--type=([\w-]+)') { $Matches[1] } else { $_.Name }; "$([int]($_.WorkingSetPrivate / 1MB)) MB  $kind" } | Tee-Object "$out/memory.txt"
-"Total: $([int](($private | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB)) MB" | Tee-Object "$out/memory.txt" -Append
+Measure-Nook "This version $($exe.VersionInfo.ProductVersion)" $app
 Get-ChildItem "$env:APPDATA/app.nook.desktop" -Filter *.log -ErrorAction SilentlyContinue | Copy-Item -Destination $out
 Get-Content "$out/*.log" -ErrorAction SilentlyContinue
 if ($app.HasExited) { throw "Nook closed by itself with code $($app.ExitCode)" }
@@ -248,6 +263,42 @@ $seen = Spot '4k-live-wallpaper'
 if ($seen.R -le $seen.G -or $seen.B -le $seen.G) { throw "The live wallpaper of another program is not shown, the pixel is $seen" }
 Stop-Process -Id $live.Id -ErrorAction SilentlyContinue; Start-Sleep 4
 
+# Calls, with a stand-in for Discord that has the same buttons: it rings, is accepted in the notch, and is left there.
+Measure-Nook 'Without a wallpaper' $app
+$done = "$env:RUNNER_TEMP/calls.txt"
+@'
+using System; using System.Drawing; using System.IO; using System.Windows.Forms;
+public class Discord : Form {
+  readonly string log; readonly FlowLayoutPanel panel = new FlowLayoutPanel { Dock = DockStyle.Fill };
+  Discord(string path) {
+    log = path; Text = "Discord"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(40, 300, 420, 200); Controls.Add(panel);
+    Show("Incoming Call", "Mochi"); Press("Decline", "declined", Close); Press("Join Call", "accepted", Talk);
+  }
+  void Talk() {
+    panel.Controls.Clear(); Show("Voice Connected", "General / Cat club");
+    Press("Mute", "muted", null); Press("Deafen", "deafened", null); Press("Disconnect", "left", panel.Controls.Clear);
+  }
+  void Show(params string[] all) { foreach (var t in all) panel.Controls.Add(new Label { Text = t, AutoSize = true }); }
+  void Press(string name, string note, Action then) {
+    var b = new Button { Text = name, AutoSize = true }; panel.Controls.Add(b);
+    b.Click += delegate { File.AppendAllText(log, note + " "); if (note == "muted") b.Text = "Unmute"; if (then != null) BeginInvoke(then); };
+  }
+  [STAThread] static void Main(string[] a) { Application.Run(new Discord(a[0])); }
+}
+'@ | Set-Content "$env:RUNNER_TEMP/discord.cs"
+powershell -NoProfile -Command "Add-Type -Path '$env:RUNNER_TEMP/discord.cs' -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputType WindowsApplication -OutputAssembly '$env:RUNNER_TEMP/Discord.exe'"
+$talk = Start-Process "$env:RUNNER_TEMP/Discord.exe" -ArgumentList $done -PassThru; Start-Sleep 12
+Shot '4l-ringing'
+[Win]::Click($middle + 160, 42); Start-Sleep 9
+if (-not (Test-Path $done) -or (Get-Content $done -Raw) -notlike '*accepted*') { Get-Content "$env:APPDATA/app.nook.desktop/nook.log"; throw 'Accepting in the notch did not reach the calling app' }
+[void][Win]::SetCursorPos($middle, 3); Start-Sleep 1
+[Win]::Click($middle - 192, 24); Start-Sleep 1
+Shot '4m-in-a-call'
+[Win]::Click($middle - 33, 112); Start-Sleep 2
+"Calls: $(Get-Content $done -Raw)" | Tee-Object "$out/blinks.txt" -Append
+if ((Get-Content $done -Raw) -notlike '*left*') { throw 'Leaving in the notch did not reach the calling app' }
+Stop-Process -Id $talk.Id -ErrorAction SilentlyContinue; Start-Sleep 5
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {
@@ -274,6 +325,6 @@ Start-Process $uninstall.FullName -ArgumentList '/S' -Wait; Start-Sleep 5
 if (Test-Path $exe.FullName) { throw 'Uninstalling left Nook behind' }
 if ((Get-ItemProperty $run).Nook) { throw 'Uninstalling left the startup entry behind' }
 if ($under -lt $shown) { throw 'A click-through layer hid the notch' }
-if ($covered -ge $shown) { throw 'A full-screen app did not hide the notch' }
+if ($covered -lt $shown) { throw 'The notch is gone over a full-screen app' }
 if ($blinks) { throw "Nook blinked $blinks times" }
 'Smoke test passed'

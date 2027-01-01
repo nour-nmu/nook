@@ -1,6 +1,6 @@
 //! The other background loops: pointer, apps and media.
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nook_core::apps::App;
 use nook_core::geom::{click_through, hits, point_to_css, Press};
@@ -18,6 +18,9 @@ use crate::nook::{emit, emit_to, every, Nook};
 
 /// 60 Hz. The standard library sleeps on a high-resolution timer, so this is not rounded up to the system tick.
 const FRAME: Duration = Duration::from_micros(16_667);
+
+/// The cat and the notch need to know where the pointer is, but not at every frame.
+const REPORT: Duration = Duration::from_millis(33);
 
 pub fn start(app: &AppHandle) {
     let mut keeper = Keeper::default();
@@ -45,6 +48,7 @@ struct Point {
 #[derive(Default)]
 struct Pointer {
     sent: Option<(i32, i32)>,
+    sent_at: Option<Instant>,
     held: bool,
     /// Whether the overlay was under the pointer when the button went down.
     on_overlay: bool,
@@ -81,9 +85,11 @@ impl Pointer {
             if next != now {
                 surface::set_click_through(hwnd, next);
             }
-            if is_overlay && self.sent != Some(cursor) {
+            let due = self.sent_at.is_none_or(|t| t.elapsed() >= REPORT);
+            if is_overlay && due && self.sent != Some(cursor) {
                 emit_to(app, "overlay", "cursor", Point { x: point.0, y: point.1 });
                 self.sent = Some(cursor);
+                self.sent_at = Some(Instant::now());
             }
         }
     }

@@ -146,6 +146,8 @@ const PARTS: [keyof State['parts'], string, string?][] = [
   ['wallpaper', 'Nook’s wallpaper', 'Off shows your own, or another app’s live wallpaper. Also try that if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Nook’s dock', 'An extra bar with your apps. Your own taskbar stays'],
   ['replaceTaskbar', 'Hide the Windows taskbar', 'It comes back when you switch this off or quit Nook'], ['notch', 'Notch at the top of the screen'], ['cat', 'Cat on my desktop'],
   ['search', 'Search with Alt + Space'], ['clipboard', 'Clipboard history', 'Kept in memory only, and gone when Nook closes'],
+  ['games', 'Notch over games and full-screen apps', 'Rest the mouse at the top, or press Ctrl + Alt + N. Does not work in games set to exclusive full screen'],
+  ['calls', 'Calls in the notch', 'Shows who rings in Discord and WhatsApp, and your Discord channel. Nook looks for their call buttons, never at your chats'],
   ['messages', 'Messages in the notch', 'Shows Windows notifications. Windows may ask you to allow it'],
   ['lyrics', 'Live lyrics', 'Sends the song name and artist to lrclib.net'],
 ];

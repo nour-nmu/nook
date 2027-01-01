@@ -1,11 +1,11 @@
 import type {
-  App, AudioSession, Call, Clip, DocName, Download, Drive, FileKind, Hit, Installed, Junk, MainTab, Media, MediaAction, Message, Panel,
-  PowerAction, Rect, SettingsPage, State, Stats, Update, Usage, Weather,
+  App, AudioSession, Call, CallAction, Clip, Devices, DocName, Download, Drive, FileKind, Hit, Installed, Junk, MainTab, Media, MediaAction, Message, Panel,
+  PowerAction, Rect, Ring, SettingsPage, State, Stats, Update, Usage, Weather,
 } from './types';
 
 export interface Events {
   state: State; media: Media | null; apps: App[]; cursor: { x: number; y: number }; windows: Rect[]; tab: MainTab;
-  clips: Clip[]; downloads: Download[]; message: Message; call: Call | null; guard: { site: string }; 'shelf-drop': string[]; 'search-open': null; covered: boolean; doc: { name: DocName; value: unknown }; update: Update; desk: null;
+  clips: Clip[]; downloads: Download[]; message: Message; call: Call | null; ring: Ring | null; guard: { site: string }; 'shelf-drop': string[]; 'search-open': null; covered: boolean; doc: { name: DocName; value: unknown }; update: Update; desk: null; 'notch-toggle': null;
 }
 
 /** Everything the UI may ask of the host. See docs/ARCHITECTURE.md. */
@@ -16,6 +16,8 @@ export interface Backend {
   mediaControl(action: MediaAction, positionMs?: number): Promise<void>;
   audioGet(): Promise<AudioSession[]>;
   audioSet(id: string, volume: number, muted: boolean): Promise<void>;
+  devicesGet(): Promise<Devices>;
+  deviceUse(id: string): Promise<void>;
   appsGet(): Promise<App[]>;
   appActivate(path: string): Promise<void>;
   setHitRects(rects: Rect[]): Promise<void>;
@@ -42,7 +44,9 @@ export interface Backend {
   power(action: PowerAction): Promise<void>;
   recordToggle(): Promise<void>;
   callGet(): Promise<Call | null>;
-  callAction(action: 'mute' | 'deafen'): Promise<void>;
+  ringGet(): Promise<Ring | null>;
+  /** Rejects with a sentence for the user when the app did not take it. */
+  callAction(action: CallAction): Promise<void>;
   junkScan(): Promise<Junk[]>;
   junkClean(ids: string[]): Promise<number>;
   drivesGet(): Promise<Drive[]>;

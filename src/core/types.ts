@@ -78,7 +78,7 @@ export interface State {
   parts: {
     wallpaper: boolean; widgets: boolean; dock: boolean; notch: boolean; cat: boolean;
     lyrics: boolean; replaceTaskbar: boolean; autostart: boolean;
-    clipboard: boolean; messages: boolean; updates: boolean; search: boolean;
+    clipboard: boolean; messages: boolean; games: boolean; calls: boolean; updates: boolean; search: boolean;
   };
   dockSize: 'small' | 'medium' | 'large';
   /** Executable or shortcut paths. */
@@ -131,7 +131,14 @@ export interface Clip { id: number; kind: 'text' | 'image'; text: string; thumb:
 export interface Download { id: number; title: string; percent: number; status: 'working' | 'done' | 'failed'; path: string | null; error: string | null }
 export interface Panel { brightness: number | null; warmth: number; battery: number | null; charging: boolean }
 export interface Message { app: string; title: string; text: string; at: number }
-export interface Call { app: string; since: number }
+/** Null where the app does not show it. */
+export interface Call { app: string; since: number; channel: string | null; muted: boolean | null; deafened: boolean | null }
+export type CallAction = 'mute' | 'deafen' | 'leave' | 'accept' | 'decline';
+/** Somebody calls. */
+export interface Ring { app: string; name: string; video: boolean }
+/** A speaker or microphone. `used` is the one that apps get by default. */
+export interface Device { id: string; name: string; used: boolean }
+export interface Devices { outputs: Device[]; inputs: Device[] }
 export interface Junk { id: string; name: string; bytes: number }
 export interface Drive { path: string; name: string; total: number; free: number }
 export interface Usage { path: string; name: string; bytes: number; isFolder: boolean }

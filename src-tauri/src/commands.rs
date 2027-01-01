@@ -2,7 +2,7 @@
 use std::sync::atomic::Ordering;
 
 use nook_core::apps::App;
-use nook_core::audio::{AudioSession, MASTER, SYSTEM};
+use nook_core::audio::{AudioSession, Devices, MASTER, SYSTEM};
 use nook_core::geom::Rect;
 use nook_core::media::{Media, MediaAction};
 use nook_core::net::Weather;
@@ -12,7 +12,7 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, WebviewWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_LWIN;
 
-use crate::log::OrWarn;
+use crate::log::{warn, OrWarn};
 use crate::native::{apps, audio, backdrop, input, media, system};
 use crate::nook::{self, emit, emit_to, Nook};
 use crate::{lock, net};
@@ -76,6 +76,22 @@ pub async fn audio_set(app: AppHandle, id: String, volume: f32, muted: bool) -> 
         audio::set(&id, volume, muted).or_warn("set volume");
     })
     .await
+}
+
+#[tauri::command]
+pub async fn devices_get(app: AppHandle) -> Reply<Devices> {
+    run(app, |_, _| audio::devices().or_warn("list sound devices").unwrap_or_default()).await
+}
+
+#[tauri::command]
+pub async fn device_use(app: AppHandle, id: String) -> Reply<()> {
+    run(app, move |_, _| {
+        audio::use_device(&id).map_err(|e| {
+            warn("choose sound device", e);
+            "Windows did not switch to it".to_owned()
+        })
+    })
+    .await?
 }
 
 #[tauri::command]

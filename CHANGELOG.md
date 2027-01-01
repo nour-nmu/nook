@@ -2,6 +2,14 @@
 
 Each version's points are shown in Nook when the update is offered, so write them for the people who use it.
 
+## 0.5.0
+
+- Choose your speaker and microphone in the notch, under Volume
+- Discord calls show your voice channel, with Mute, Deafen and Leave
+- Accept or decline Discord and WhatsApp calls in the notch, above everything
+- The notch works over games and full-screen apps, also with Ctrl + Alt + N
+- Uses less memory and processor time
+
 ## 0.4.0
 
 - Switch Nook's wallpaper off: pick "None" in Looks to keep the one from Windows or from your live wallpaper app

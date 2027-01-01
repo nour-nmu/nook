@@ -1,4 +1,4 @@
-//! The search window, its Alt+Space shortcut and the file index behind it.
+//! The search window and the file index behind it.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,14 +10,11 @@ use nook_core::search::{self as core, icon_key, item_for, FileKind, Hit, Item};
 use nook_core::ytdlp::is_web_url;
 use tauri::AppHandle;
 use windows::core::{Interface, HSTRING};
-use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_NOREPEAT, VK_SPACE};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, IEnumShellItems, ILCreateFromPathW, ILFree, IShellItem, SHCreateItemFromParsingName,
     SHOpenFolderAndSelectItems, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    MsgWaitForMultipleObjects, PeekMessageW, SetForegroundWindow, MSG, PM_REMOVE, QS_ALLINPUT, WM_HOTKEY,
-};
+use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
 
 use crate::commands::{run, Reply};
 use crate::lock;
@@ -80,7 +77,7 @@ impl Index {
 }
 
 /// Refreshes the index in the background unless it is recent or already being built.
-fn refresh(app: &AppHandle) {
+pub fn refresh(app: &AppHandle) {
     let nook = nook::of(app);
     let index = &nook.tools.index;
     let fresh = lock(&index.listing).as_ref().is_some_and(|(_, at)| at.elapsed() < STALE);
@@ -138,44 +135,8 @@ fn is_store_id(id: &str) -> bool {
     id.contains('!') && id.chars().all(|c| c.is_ascii_alphanumeric() || "._-!".contains(c))
 }
 
-/// Owns the global shortcut. All steps run on one thread, which is where Windows delivers it.
-#[derive(Default)]
-pub struct Hotkey {
-    registered: bool,
-    retry_at: Option<Instant>,
-}
-
-const HOTKEY_ID: i32 = 1;
-
-impl Hotkey {
-    pub fn step(&mut self, app: &AppHandle, nook: &Nook) {
-        let want = nook.store.settings().search && !nook.store.is_first_run();
-        if want && !self.registered && self.retry_at.is_none_or(|t| Instant::now() >= t) {
-            // SAFETY: registers for this thread. Dropped by Windows when the thread ends.
-            let result = unsafe { RegisterHotKey(None, HOTKEY_ID, MOD_ALT | MOD_NOREPEAT, VK_SPACE.0.into()) };
-            self.registered = result.or_warn("Alt+Space is taken by another program").is_some();
-            self.retry_at = Some(Instant::now() + Duration::from_secs(10));
-            refresh(app);
-        } else if !want && self.registered {
-            // SAFETY: registered above on this thread.
-            let _ = unsafe { UnregisterHotKey(None, HOTKEY_ID) };
-            self.registered = false;
-            self.retry_at = None;
-        }
-        let mut message = MSG::default();
-        // SAFETY: waits with a limit and reads this thread's own queue.
-        unsafe {
-            MsgWaitForMultipleObjects(None, false, 250, QS_ALLINPUT);
-            while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
-                if message.message == WM_HOTKEY {
-                    toggle(app, nook);
-                }
-            }
-        }
-    }
-}
-
-fn toggle(app: &AppHandle, nook: &Nook) {
+/// Opens or closes the search window.
+pub fn toggle(app: &AppHandle, nook: &Nook) {
     let Some(hwnd) = nook.search.hwnd() else { return };
     if window::is_visible(hwnd) {
         return hide(nook);

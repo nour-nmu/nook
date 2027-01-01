@@ -11,6 +11,7 @@ pub mod panel;
 pub mod power;
 pub mod programs;
 pub mod search;
+pub mod shortcuts;
 pub mod siteguard;
 pub mod turbo;
 pub mod update;
@@ -20,6 +21,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_core::calls::Ring;
 use nook_core::clips::Clips;
 use nook_core::stats::CpuMeter;
 use nook_core::ytdlp::Download;
@@ -32,6 +34,7 @@ pub struct Tools {
     pub data_dir: PathBuf,
     pub clips: Mutex<Clips>,
     pub call: Mutex<Option<call::Call>>,
+    pub ring: Mutex<Option<Ring>>,
     pub downloads: Mutex<Vec<Download>>,
     pub index: search::Index,
     pub panel: panel::Wanted,
@@ -49,6 +52,7 @@ impl Tools {
             data_dir,
             clips: Mutex::default(),
             call: Mutex::default(),
+            ring: Mutex::default(),
             downloads: Mutex::default(),
             index: search::Index::default(),
             panel: panel::Wanted::default(),
@@ -76,13 +80,17 @@ impl Tools {
 }
 
 pub fn start(app: &AppHandle) {
+    if crate::nook::of(app).store.settings().search {
+        search::refresh(app);
+    }
     let mut clipboard = clipboard::Watcher::default();
     every(app, Duration::from_millis(300), move |app, nook| clipboard.step(app, nook));
-    let mut hotkey = search::Hotkey::default();
-    every(app, Duration::ZERO, move |app, nook| hotkey.step(app, nook));
+    let mut shortcuts = shortcuts::Shortcuts::default();
+    every(app, Duration::ZERO, move |app, nook| shortcuts.step(app, nook));
     let mut siteguard = siteguard::Watcher::default();
     every(app, Duration::from_millis(500), move |app, nook| siteguard.step(app, nook));
-    every(app, Duration::from_secs(2), call::step);
+    let mut calls = call::Watcher::default();
+    every(app, Duration::from_secs(1), move |app, nook| calls.step(app, nook));
     let mut updates = update::Watcher::default();
     every(app, Duration::from_secs(5), move |app, nook| updates.step(app, nook));
     let mut messages = messages::Watcher::default();

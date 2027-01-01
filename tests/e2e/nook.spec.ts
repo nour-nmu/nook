@@ -453,3 +453,54 @@ test('the cat can be removed and brought back on its own page', async ({ page })
   await toggle.click();
   await expect(page.locator('.overlay canvas').first()).toBeVisible();
 });
+
+test('the notch switches the speaker and the microphone', async ({ page }) => {
+  await closeApp(page);
+  await openNotch(page, 'Volume');
+  for (const [now, next] of [['Speaker: Speakers (Realtek Audio)', 'Headphones (Cat Ears 3)'], ['Microphone: Microphone Array (Realtek Audio)', 'Headset (Cat Ears 3)']] as const) {
+    await page.getByRole('button', { name: now }).click();
+    await page.getByRole('button', { name: next, exact: true }).click();
+    await expect(page.getByRole('button', { name: `${now.split(':')[0]}: ${next}` })).toBeVisible();
+  }
+  await expect(page.getByRole('slider', { name: 'Everything volume' })).toBeVisible();
+});
+
+test('a Discord call shows its channel and can be muted, deafened and left', async ({ page }) => {
+  await page.goto('/?call');
+  await closeApp(page);
+  await openNotch(page, 'Call');
+  const tab = page.locator('.n-call');
+  await expect(tab).toContainText('Late night / Cat club');
+  for (const name of ['Mute', 'Unmute', 'Deafen', 'Undeafen']) await tab.getByRole('button', { name, exact: true }).click();
+  await expect(tab.getByRole('button', { name: 'Deafen', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await tab.getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByText('No call right now.')).toBeVisible();
+});
+
+test('somebody who calls takes over the notch, also above a window', async ({ page }) => {
+  await page.goto('/?ring');
+  await page.getByRole('button', { name: 'Maximise' }).click();
+  const bell = page.getByRole('alertdialog', { name: 'Biscuit’s vet is calling' });
+  await expect(bell).toBeVisible();
+  await expect(bell).toContainText('WhatsApp call');
+  await bell.getByRole('button', { name: 'Decline' }).click();
+  await expect(bell).toHaveCount(0);
+  await page.reload();
+  await bell.getByRole('button', { name: 'Accept' }).click();
+  await expect(bell).toHaveCount(0);
+});
+
+test('over a game there is only the notch, which opens by its shortcut and never blocks clicks', async ({ page }) => {
+  await page.goto('/?game');
+  await expect(page.locator('.cat')).toHaveCount(0);
+  const notch = page.locator('.notch');
+  await expect(notch).toHaveClass(/slim|live/);
+  await expect(notch).not.toHaveAttribute('data-hit');
+  await page.mouse.move(300, 400);
+  await page.keyboard.press('Control+Alt+KeyN');
+  await expect(page.locator('.notch.open')).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(page.locator('.notch.open')).toBeVisible();
+  await page.keyboard.press('Control+Alt+KeyN');
+  await expect(page.locator('.notch.open')).toHaveCount(0);
+});

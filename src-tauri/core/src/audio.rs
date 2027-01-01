@@ -13,6 +13,20 @@ pub struct AudioSession {
     pub muted: bool,
 }
 
+/// A speaker or microphone. `used` is the one Windows gives to apps that do not choose.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub used: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Devices {
+    pub outputs: Vec<Device>,
+    pub inputs: Vec<Device>,
+}
+
 /// One live session as Windows reports it. `path` is empty for system sounds.
 #[derive(Clone, Debug)]
 pub struct RawSession {

@@ -17,4 +17,5 @@ pub mod registry;
 pub mod surface;
 pub mod system;
 pub mod taskbar;
+pub mod uia;
 pub mod window;
