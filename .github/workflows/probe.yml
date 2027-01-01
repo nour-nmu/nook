@@ -51,7 +51,5 @@ jobs:
           Start-Sleep 5; Look '5-nook-over-lively-later'
           Get-Content "$env:APPDATA/app.nook.desktop/nook.log" -ErrorAction SilentlyContinue | ForEach-Object { "LOG $_" }
           Get-Process | Where-Object Name -Match 'lively|nook' | ForEach-Object { "RUNS $($_.Name)" }
+          Get-Process | Where-Object Name -Match 'lively|nook|msedgewebview2|cef' | Stop-Process -Force -ErrorAction SilentlyContinue
           exit 0
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: probe, path: out }
