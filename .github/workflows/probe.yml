@@ -60,6 +60,9 @@ jobs:
             "LIVELY try $n shows $c"; if ($c.R -eq 128 -and $c.G -eq 0) { break }
           }
           & $logs; Look '2-lively'; Order 'lively'
+          $fluid = $lib | Where-Object { (Get-Content "$_/LivelyInfo.json" -Raw) -match '"Fluids' } | Select-Object -First 1
+          Start-Process $lively.FullName -ArgumentList 'setwp', '--file', "`"$($fluid.FullName)`""; Start-Sleep 15; & $logs; Look '2b-fluid'
+          "STATE processor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average)% busy"
           Get-Content "$env:LOCALAPPDATA/Lively Wallpaper/WallpaperLayout.json" | ForEach-Object { "LLOG layout $_" }
           Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
           $nook = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
@@ -71,11 +74,10 @@ jobs:
           if (-not $s.parts) { $s.parts = @{} }; $s.parts.wallpaper = $false
           $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
           Start-Process $nook.FullName -ArgumentList '--autostart'; Start-Sleep 15; Look '4-over-lively'; Order 'over'; Get-Process -Name nook, Lively*, msedgewebview2 | ForEach-Object { "STATE $($_.Name) cpu $([int]$_.TotalProcessorTime.TotalSeconds)" }
-          Start-Sleep 15; Look '5-later'
-          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 4; Look '6-minimised'; Order 'minimised'
-          (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 4; Look '7-show-desktop'; Order 'showdesktop'
-          Start-Process notepad; Start-Sleep 5; Look '8-notepad'
-          Get-Process | Where-Object Name -Match '^lively' | Stop-Process -Force; Start-Sleep 6; Look '9-lively-gone'; Order 'gone'
+          "STATE processor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average)% busy"
+          foreach ($t in 30, 45, 60, 90) { Start-Sleep 15; Look "5-after-$t" }
+          Order 'late'
+          Start-Process $lively.FullName -ArgumentList 'setwp', '--file', "`"$mine\index.html`""; Start-Sleep 20; Look '6-light-again'
           Get-Content "$env:APPDATA/app.nook.desktop/nook.log" -ErrorAction SilentlyContinue | ForEach-Object { "LOG $_" }
           Get-Process | Where-Object Name -Match 'lively|nook' | ForEach-Object { "RUNS $($_.Name)" }
           Get-Process | Where-Object Name -Match 'lively|nook|msedgewebview2|cef' | Stop-Process -Force -ErrorAction SilentlyContinue
