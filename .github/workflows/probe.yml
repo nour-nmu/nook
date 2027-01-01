@@ -14,9 +14,9 @@ jobs:
           function Pixels { $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); foreach ($p in @(@(300,100), @(700,300), @(40,40), @(500,750), @(900,600), @(150,650))) { "$($p -join ','): $($i.GetPixel($p[0], $p[1]))" } }
           (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
           'before'; Pixels
-          foreach ($how in 'nomessage', 'normal', 'after', 'redraw', 'plain', 'worker') {
+          foreach ($how in 'normal', 'timer', 'noclip', 'ulw') {
             Remove-Item paint.txt -ErrorAction SilentlyContinue
             $p = Start-Process ./live.exe -ArgumentList live.txt, $how -PassThru; Start-Sleep 4
-            "HOW $how"; Get-Content live.txt; Get-Content paint.txt -ErrorAction SilentlyContinue; (Pixels)[0, 2, 4]
+            "HOW $how"; Get-Content live.txt; Get-Content paint.txt -ErrorAction SilentlyContinue; (Pixels)[0, 2, 4, 5]
             Stop-Process -Id $p.Id; Start-Sleep 1
           }
