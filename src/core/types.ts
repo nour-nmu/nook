@@ -3,10 +3,12 @@
 export const SCENES = [
   'rain-city', 'crimson-wood', 'teal-wood', 'lantern-lake', 'peach-fog', 'violet-dusk',
   'snowfield', 'deep-space', 'aurora', 'cloud-tower', 'sunset-hills', 'midnight-train',
+  'cherry-lane', 'desert-stars', 'deep-reef', 'cozy-room', 'harbor-dawn', 'neon-arcade',
+  'mushroom-glade', 'lavender-field', 'rice-terraces', 'minimal-dunes',
 ] as const;
 export type SceneId = (typeof SCENES)[number];
 
-export const EFFECTS = ['still', 'calm', 'rain', 'snow', 'fog', 'fireflies'] as const;
+export const EFFECTS = ['still', 'calm', 'rain', 'snow', 'fog', 'fireflies', 'petals', 'leaves', 'meteors', 'bubbles'] as const;
 export type EffectId = (typeof EFFECTS)[number];
 
 export const MATERIALS = ['glass', 'crystal', 'midnight', 'metal', 'champagne', 'pearl', 'blush', 'aurora', 'neon'] as const;
@@ -18,25 +20,59 @@ export const BREEDS = [
 ] as const;
 export type BreedId = (typeof BREEDS)[number];
 
-export const WIDGETS = ['clock', 'music', 'today', 'water', 'habits', 'moon', 'countdown', 'photos'] as const;
+export const WIDGETS = [
+  'clock', 'music', 'today', 'water', 'habits', 'moon', 'countdown', 'photos',
+  'analog', 'calendar', 'weather', 'timer', 'note', 'system', 'world', 'year', 'launcher', 'quote', 'breathe', 'buddy',
+] as const;
 export type WidgetId = (typeof WIDGETS)[number];
 
 export type CatMode = 'roam' | 'follow' | 'nap';
 /** Top-left corner as a fraction (0..1) of the free space, so layouts survive a resolution change. */
-export interface Placement { id: WidgetId; x: number; y: number }
+export interface Placement { id: WidgetId; x: number; y: number; /** 1 is normal. */ scale?: number }
 export interface Task { id: string; text: string; done: boolean }
 export interface Habit { id: string; name: string; days: string[] }
 
+/** A picture or video of the user's own. The file lives in the media folder, see docs/CUSTOM.md. */
+export type OwnId = `own:${string}`;
+export type SceneKey = SceneId | OwnId;
+export interface Own { id: OwnId; file: string; kind: 'image' | 'video'; name: string; /** Small JPEG data URL for cards and glass. */ thumb: string; accent: string; tint: string; dark: string }
+
+export const SHAPES = ['arrow', 'heart', 'star', 'paw', 'moon', 'drop', 'dot', 'ring'] as const;
+export type ShapeId = (typeof SHAPES)[number];
+/** `file`, `size` and the hotspot are for Rust; `shape` and `color` only remember what was picked. */
+export interface Cursor { file: string; size: number; hotX: number; hotY: number; shape?: ShapeId; color?: string }
+
+export const FONTS = ['system', 'rounded', 'serif', 'mono', 'hand'] as const;
+export type FontId = (typeof FONTS)[number];
+export interface Style {
+  /** Null takes the wallpaper's colour. */
+  accent: string | null;
+  font: FontId;
+  /** Widget corners in px and opacity 0.2..1. */
+  radius: number; opacity: number;
+  hour12: boolean; fahrenheit: boolean;
+  /** Widgets cannot be dragged or removed. */
+  locked: boolean;
+  /** Over the wallpaper: darkness 0..0.7 and blur in px. */
+  dim: number; blur: number;
+  fps: 30 | 60;
+  /** What the notch does while a window lies under it. */
+  notchOver: 'slim' | 'hide' | 'full';
+  notchOpens: 'hover' | 'click';
+}
+
 export interface State {
-  version: 1;
+  version: 2;
   /** False until the welcome screen has been answered. */
   onboarded: boolean;
   look: string | null;
-  scene: SceneId;
+  scene: SceneKey;
+  own: Own[];
   effect: EffectId;
   material: MaterialId;
-  /** '#rrggbb' for a heart cursor, null for the user's own. */
-  cursor: string | null;
+  /** Null is the cursor the user has in Windows. Looks never change it. */
+  cursor: Cursor | null;
+  style: Style;
   widgets: Placement[];
   cat: { breed: BreedId; name: string; mode: CatMode; size: 1 | 2 | 3; fedAt: number };
   parts: {
@@ -54,6 +90,9 @@ export interface State {
   /** Downscaled data URLs, at most 2. */
   photos: string[];
   city: string;
+  note: string;
+  /** IANA time zones, at most 4. */
+  zones: string[];
   focus: { minutes: number; endsAt: number | null; leftMs: number | null };
   /** Sites the cat closes while a focus session runs: words matched against browser window titles. */
   guard: { on: boolean; sites: string[] };
@@ -71,7 +110,8 @@ export interface Media {
 export interface AudioSession { id: string; name: string; icon: string | null; volume: number; muted: boolean }
 /** One per executable. `path` is the identity used by appActivate and appLaunch. */
 export interface App { path: string; name: string; icon: string | null; running: boolean; active: boolean }
-export interface Weather { place: string; tempC: number; code: number }
+export interface Weather { place: string; tempC: number; code: number; days: { date: string; code: number; minC: number; maxC: number }[] }
+export interface Stats { cpu: number; memory: number; uptimeMs: number }
 export type MediaAction = 'toggle' | 'next' | 'prev' | 'seek';
 export type MainTab = 'home' | 'space' | 'focus' | 'cat' | 'widgets' | 'looks' | 'tools' | 'boost' | 'settings';
 

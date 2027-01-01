@@ -1,6 +1,6 @@
 /** Organic silhouettes, filled in small batches: one huge self-overlapping path is far slower to rasterise. */
-import { lerp, type Rng } from './noise';
-import { css, canvas, blend, rgb, type Ctx, type Stage } from './kit';
+import { lerp, mulberry, type Rng } from './noise';
+import { css, canvas, blend, rgb, type Ctx, type Stage, type Surface } from './kit';
 
 /** Collects outlines and fills them every few dozen shapes with the current fill style. */
 export class Pen {
@@ -146,7 +146,7 @@ export function pineRow(s: Stage, line: (x: number) => number, hMin: number, hMa
 }
 
 /** Sprites of loose leaves, dark to light, for stamping foliage. */
-export function leafSprites(colors: readonly string[], size: number, leaf: number, count: number, rand: Rng): HTMLCanvasElement[] {
+export function leafSprites(colors: readonly string[], size: number, leaf: number, count: number, rand: Rng): Surface[] {
   return colors.map((color) => {
     const [c, g] = canvas(size, size), base = rgb(color);
     for (let i = 0; i < count; i++) {
@@ -174,4 +174,29 @@ export function grass(s: Stage, line: (x: number) => number, hMin: number, hMax:
     p.closePath();
   }
   pen.flush();
+}
+
+/** Leaning palm in silhouette, with a thin rim of light on its right side. */
+export function palm(g: Ctx, x: number, y: number, H: number, lean: number, seed: number, color: string, rim: string): void {
+  const rand = mulberry(seed), tx = x + H * lean, ty = y - H, mx = x + H * lean * 0.18, my = y - H * 0.55, wd = H * 0.022;
+  g.fillStyle = color;
+  g.beginPath(); g.moveTo(x - wd, y); g.quadraticCurveTo(mx - wd * 0.7, my, tx - wd * 0.45, ty); g.lineTo(tx + wd * 0.45, ty); g.quadraticCurveTo(mx + wd * 0.8, my, x + wd * 1.1, y); g.fill();
+  g.strokeStyle = rim;
+  g.lineWidth = wd * 0.16;
+  g.beginPath(); g.moveTo(tx + wd * 0.4, ty); g.quadraticCurveTo(mx + wd * 0.75, my, x + wd * 1.05, y); g.stroke();
+  for (let i = 0; i < 13; i++) {
+    const ang = lerp(-2.95, 0.5, i / 12) + (rand() - 0.5) * 0.22, L = H * lerp(0.3, 0.42, rand());
+    const ex = tx + Math.cos(ang) * L, ey = ty + Math.sin(ang) * L * 0.62 + L * 0.34, cx = tx + Math.cos(ang) * L * 0.55, cy = ty + Math.sin(ang) * L * 0.8 - L * 0.1;
+    g.strokeStyle = color;
+    g.lineWidth = H * 0.005;
+    g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
+    g.lineWidth = H * 0.0042;
+    g.beginPath();
+    for (let j = 2; j < 34; j++) {
+      const t = j / 34, q = 1 - t, px = q * q * tx + 2 * q * t * cx + t * t * ex, py = q * q * ty + 2 * q * t * cy + t * t * ey, len = L * 0.24 * Math.sin(Math.PI * (0.18 + t * 0.76)) * lerp(0.8, 1.15, rand());
+      const vx = 2 * q * (cx - tx) + 2 * t * (ex - cx), vy2 = 2 * q * (cy - ty) + 2 * t * (ey - cy), m = Math.hypot(vx, vy2), ux = vx / m, uy = vy2 / m;
+      for (const sd of [-1, 1]) { const nx = ux * 0.8 - uy * sd * 0.6, ny = uy * 0.8 + ux * sd * 0.6; g.moveTo(px, py); g.quadraticCurveTo(px + nx * len * 0.6, py + ny * len * 0.6, px + nx * len * 1.05, py + ny * len + len * 0.2); }
+    }
+    g.stroke();
+  }
 }

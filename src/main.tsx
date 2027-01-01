@@ -13,7 +13,7 @@ async function boot(): Promise<void> {
   if (isTauri) {
     const { tauriBackend } = await import('./core/backend.tauri');
     label = (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().label;
-    setBackend(tauriBackend());
+    setBackend(await tauriBackend());
   } else {
     const { mockBackend } = await import('./core/backend.mock');
     setBackend(mockBackend((a) => onWindow(a)));

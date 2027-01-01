@@ -20,10 +20,12 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{App, AppHandle, DragDropEvent, Manager, RunEvent, WindowEvent};
 
 use crate::log::OrWarn;
-use crate::native::{com, desktop, guard, surface};
+use crate::native::{autostart, com, desktop, guard, surface};
 use crate::nook::Nook;
 use crate::store::Store;
-use crate::tools::{call, cleaner, clipboard, disks, docs, download, panel, power, programs, search, turbo, Tools};
+use crate::tools::{
+    call, cleaner, clipboard, disks, docs, download, own, panel, power, programs, search, turbo, Tools,
+};
 
 /// A poisoned lock only means another thread panicked; the data is still the best we have.
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -38,7 +40,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|a| a == QUIT) {
                 app.exit(0);
-            } else {
+            } else if !args.iter().any(|a| a == autostart::FLAG) {
                 open_main(app);
             }
         }))
@@ -57,9 +59,13 @@ pub fn run() {
             commands::show_main,
             commands::lyrics_get,
             commands::weather_get,
+            commands::stats_get,
             commands::quit,
             docs::doc_get,
             docs::doc_put,
+            own::media_save,
+            own::media_delete,
+            own::media_dir,
             clipboard::clips_get,
             clipboard::clip_use,
             clipboard::clips_clear,
@@ -99,13 +105,20 @@ fn setup(app: &mut App) -> tauri::Result<()> {
     guard::init(dir.join("restore-desktop"));
     com::init();
     turbo::restore(&dir);
+    let store = Store::open(dir.join("state.json"));
+    let first_run = store.is_first_run();
     if std::env::args().any(|a| a == QUIT) {
-        // Nook was not running, and by now everything it could have left behind is repaired.
+        // Nook was not running, and by now everything it could have left behind is repaired. An uninstall during an
+        // update removed the autostart entry, so it is written again.
+        if !first_run {
+            autostart::set(store.settings().autostart);
+        }
         std::process::exit(0);
     }
 
-    let nook = Arc::new(Nook::new(Store::open(dir.join("state.json")), Tools::new(dir)));
-    let first_run = nook.store.is_first_run();
+    let tools = Tools::new(dir);
+    own::prepare(&tools.media_dir());
+    let nook = Arc::new(Nook::new(store, tools));
     app.manage(nook);
 
     let (width, height) = main_size(app);
@@ -121,7 +134,7 @@ fn setup(app: &mut App) -> tauri::Result<()> {
     end_of_session::watch(main.hwnd()?.0 as isize, app.handle());
     watch::start(app.handle());
     tools::start(app.handle());
-    if first_run {
+    if first_run && !std::env::args().any(|a| a == autostart::FLAG) {
         open_main(app.handle());
     }
     Ok(())

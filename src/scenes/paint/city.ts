@@ -74,6 +74,16 @@ export function rainCity(s: Stage): void {
             c.fillStyle = on ? mix(mix('#2a1c2c', tone, dim), HAZE, a * 0.55) : mix('#20203c', HAZE, a);
             quad(b.x - side * 0.03, za, zb, fl, fl + 1.65);
             if (!on) continue;
+            if (b.za < 30) {
+              // A lamp near the ceiling, furniture in silhouette below.
+              const y0 = Y(fl + 1.65, za), y1 = Y(fl, za), depth = c.createLinearGradient(0, y0, 0, y1);
+              depth.addColorStop(0, fade('#fff0d0', 0.35 * dim)); depth.addColorStop(0.35, 'rgba(60,24,40,0)'); depth.addColorStop(1, 'rgba(24,8,28,.72)');
+              c.fillStyle = depth;
+              quad(b.x - side * 0.03, za, zb, fl, fl + 1.65);
+              c.fillStyle = 'rgba(22,10,26,.62)';
+              const at = lerp(za, zb - cw * 0.2, q());
+              quad(b.x - side * 0.03, at, at + cw * lerp(0.1, 0.22, q()), fl, fl + lerp(0.35, 1.05, q()));
+            }
             c.fillStyle = fade('#1a0d18', 0.5);
             const cur = q();
             if (cur < 0.4) quad(b.x - side * 0.03, za, za + (zb - za) * 0.35, fl, fl + 1.65);
@@ -86,17 +96,30 @@ export function rainCity(s: Stage): void {
         // Lit from the ceiling down, with shelving, goods and glazing bars.
         const za = b.za + 0.5, zb = b.zb - 0.5, gx = b.x - side * 0.05;
         const room = c.createLinearGradient(0, Y(2.7, za), 0, Y(0.45, za));
-        room.addColorStop(0, mix(mix('#ffffff', tone, 0.85), HAZE, a * 0.35)); room.addColorStop(0.3, mix(mix('#2a1220', tone, 0.6), HAZE, a * 0.35)); room.addColorStop(1, mix(mix('#160a18', tone, 0.16), HAZE, a * 0.4));
+        room.addColorStop(0, mix(mix('#ffe2b8', tone, 0.62), HAZE, a * 0.35)); room.addColorStop(0.22, mix(mix('#3a1a24', tone, 0.5), HAZE, a * 0.35)); room.addColorStop(0.6, mix(mix('#1c0e1e', tone, 0.24), HAZE, a * 0.38)); room.addColorStop(1, mix(mix('#120816', tone, 0.1), HAZE, a * 0.4));
         c.fillStyle = room;
         quad(gx, za, zb, 0.45, 2.7);
         for (const shelf of [0.95, 1.45, 1.95]) {
           c.fillStyle = 'rgba(24,12,22,.7)';
           quad(gx, za, zb, shelf - 0.05, shelf);
-          for (let z = za + 0.1; z < zb - 0.2; z += lerp(0.12, 0.34, q())) {
-            if (q() < 0.3) continue;
-            c.fillStyle = mix(mix('#1a0e1a', pick([...NEON, ...LIT], q), lerp(0.12, 0.5, q())), HAZE, a * 0.6);
-            quad(gx, z, z + lerp(0.08, 0.2, q()), shelf, shelf + lerp(0.12, 0.36, q()));
+          for (let z = za + 0.1; z < zb - 0.2; z += lerp(0.07, 0.17, q())) {
+            if (q() < 0.2) continue;
+            c.fillStyle = mix(mix('#1a0e1a', pick([...NEON, ...LIT], q), lerp(0.1, 0.62, q())), HAZE, a * 0.6);
+            quad(gx, z, z + lerp(0.05, 0.13, q()), shelf, shelf + lerp(0.1, 0.36, q()));
           }
+        }
+        // Pendant lamps, and now and then someone looking in from the other side of the glass.
+        for (let k = 0; k < cols * 2; k++) {
+          const z = lerp(za, zb, (k + 0.5) / (cols * 2)), px = X(gx, z), py = Y(2.36, z), r0 = (0.1 / z) * f;
+          glow(t, px, py, r0 * 8, '#ffdca0', 0.5 * (1 - a * 0.6));
+          c.fillStyle = mix('#fff2d0', HAZE, a * 0.5);
+          c.beginPath(); c.ellipse(px, py, r0 * 0.6, r0 * 0.7, 0, 0, 7); c.fill();
+        }
+        if (q() < 0.55) {
+          const z = lerp(za + 0.4, zb - 0.9, q());
+          c.fillStyle = mix('#0e0814', HAZE, a * 0.7);
+          quad(gx, z, z + 0.44, 0.45, 1.42);
+          quad(gx, z + 0.12, z + 0.32, 1.42, 1.72);
         }
         c.fillStyle = mix('#0c0814', HAZE, a * 0.8);
         for (let k = 0; k <= cols; k++) { const z = lerp(za, zb, k / cols); quad(gx - side * 0.02, z - 0.04, z + 0.05, 0.4, 2.75); }

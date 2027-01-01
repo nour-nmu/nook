@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'preact/hooks';
-import type { SceneId } from '../core/types';
-import { thumbCanvas } from './theme';
+import type { SceneKey } from '../core/types';
+import { thumb } from './painter';
+import { ownScene, painted } from './theme';
 
-export function Thumb({ scene }: { scene: SceneId }) {
+export function Thumb({ scene }: { scene: SceneKey }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const own = ownScene(scene);
   useEffect(() => {
-    // One per task, so a wall of thumbnails never blocks the window.
-    const timer = setTimeout(() => ref.current?.getContext('2d')?.drawImage(thumbCanvas(scene), 0, 0));
-    return () => clearTimeout(timer);
+    let gone = false;
+    void thumb(painted(scene)).then((p) => { if (!gone) ref.current?.getContext('2d')?.drawImage(p, 0, 0); });
+    return () => { gone = true; };
   }, [scene]);
-  return <canvas ref={ref} class="thumb" width={320} height={180} />;
+  return own ? <img class="thumb" src={own.thumb} alt="" draggable={false} /> : <canvas ref={ref} class="thumb" width={320} height={180} />;
 }

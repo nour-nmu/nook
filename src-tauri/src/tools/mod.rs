@@ -6,6 +6,7 @@ pub mod disks;
 pub mod docs;
 pub mod download;
 pub mod messages;
+pub mod own;
 pub mod panel;
 pub mod power;
 pub mod programs;
@@ -19,6 +20,7 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_core::clips::Clips;
+use nook_core::stats::CpuMeter;
 use nook_core::ytdlp::Download;
 use tauri::AppHandle;
 
@@ -36,6 +38,7 @@ pub struct Tools {
     pub usage_scan: AtomicUsize,
     pub docs: Mutex<()>,
     pub cleaning: Mutex<()>,
+    pub cpu: Mutex<CpuMeter>,
 }
 
 impl Tools {
@@ -50,7 +53,13 @@ impl Tools {
             usage_scan: AtomicUsize::new(0),
             docs: Mutex::default(),
             cleaning: Mutex::default(),
+            cpu: Mutex::default(),
         }
+    }
+
+    /// The user's own wallpapers and cursors. The only folder the asset protocol serves.
+    pub fn media_dir(&self) -> PathBuf {
+        self.data_dir.join("media")
     }
 }
 

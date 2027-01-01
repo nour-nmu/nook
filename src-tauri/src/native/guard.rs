@@ -103,12 +103,15 @@ pub fn hide_taskbar(hide: bool) {
     }
 }
 
-pub fn set_cursor(color: Option<[u8; 3]>, dpi: u32) {
+/// None gives the user's own cursor back.
+pub fn set_cursor(cursor: Option<cursor::Loaded>) {
     let mut guard = lock(&GUARD);
-    match color {
+    match cursor {
         None => guard.undo(Change::Cursor),
-        Some(rgb) if guard.begin(Change::Cursor) => {
-            cursor::apply(rgb, dpi).or_warn("heart cursor");
+        Some(cursor) if guard.begin(Change::Cursor) => {
+            if cursor.apply().or_warn("own cursor").is_none() {
+                guard.undo(Change::Cursor);
+            }
         }
         Some(_) => {}
     }

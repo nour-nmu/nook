@@ -43,7 +43,7 @@ setting is kept, so drags do not break. The overlay hides while another app is f
 | `state` | full `State` | all |
 | `media` | `Media \| null` on change | all |
 | `apps` | `App[]` on change | overlay |
-| `cursor` | `{x, y}` CSS px, at most 30 Hz, only when moved | overlay |
+| `cursor` | `{x, y}` CSS px, at most 60 Hz, only when moved | overlay |
 | `windows` | `Rect[]` CSS px of visible normal top-level windows, front to back, on change | overlay |
 | `tab` | `MainTab` | main |
 

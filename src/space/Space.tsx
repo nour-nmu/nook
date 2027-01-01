@@ -4,7 +4,7 @@ import type { Board } from '../core/board';
 import { doc } from '../core/docs';
 import { state } from '../core/store';
 import { dayKey, weekOf } from '../core/time';
-import { SCENES, type SceneId } from '../core/types';
+import { SCENES, type SceneId, type SceneKey } from '../core/types';
 import { ask } from '../ui/Ask';
 import { AddField, Chip } from '../ui/bits';
 import { Dots } from '../ui/Dots';
@@ -12,8 +12,8 @@ import { Icon } from '../ui/Icon';
 import { Thumb } from '../ui/Thumb';
 import { BoardView } from './BoardView';
 
-interface Page { id: string; title: string; text: string; cover: SceneId; stage: string; edited: number }
-interface Plan { id: string; day: string; text: string; cover: SceneId }
+interface Page { id: string; title: string; text: string; cover: SceneKey; stage: string; edited: number }
+interface Plan { id: string; day: string; text: string; cover: SceneKey }
 const STAGES = ['Idea', 'Making', 'Ready', 'Done'];
 const view = signal<'write' | 'draw' | 'week'>('write');
 const anyScene = (): SceneId => SCENES[Math.floor(Math.random() * SCENES.length)];

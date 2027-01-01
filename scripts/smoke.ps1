@@ -19,6 +19,29 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(700); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+  public static string Front() { var h = GetForegroundWindow(); var c = new StringBuilder(100); var t = new StringBuilder(100); GetClassName(h, c, 100); GetWindowText(h, t, 100); uint p; GetWindowThreadProcessId(h, out p); return c + " '" + t + "' pid " + p; }
+  /// How often any window of the process appears or disappears while nobody touches anything.
+  public static int Blinks(uint pid, int ms) {
+    int changes = 0; string last = null; var end = DateTime.UtcNow.AddMilliseconds(ms);
+    while (DateTime.UtcNow < end) {
+      var now = new StringBuilder();
+      EnumWindows((h, p) => { uint owner; GetWindowThreadProcessId(h, out owner); if (owner == pid && IsWindowVisible(h)) now.Append(h).Append(' '); return true; }, IntPtr.Zero);
+      var key = string.Join(" ", new SortedSet<string>(now.ToString().Split(' ')));
+      if (last != null && key != last) changes++;
+      last = key; System.Threading.Thread.Sleep(15);
+    }
+    return changes;
+  }
+  public static int Shown(uint pid) { int n = 0; EnumWindows((h, p) => { uint owner; GetWindowThreadProcessId(h, out owner); if (owner == pid && IsWindowVisible(h)) n++; return true; }, IntPtr.Zero); return n; }
+  [StructLayout(LayoutKind.Sequential)] struct IconInfo { public bool icon; public int x, y; public IntPtr mask, color; }
+  [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr module, int id);
+  [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr icon, out IconInfo info);
+  /// Where the arrow clicks. Windows' own arrow clicks at its tip, close to 0,0.
+  public static string ArrowHotspot() { IconInfo i; GetIconInfo(LoadCursor(IntPtr.Zero, 32512), out i); return i.x + "," + i.y; }
   public static bool TaskbarVisible() { return IsWindowVisible(FindWindow("Shell_TrayWnd", null)); }
   public static List<string> Of(uint pid) {
     var found = new List<string>();
@@ -76,6 +99,83 @@ $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar did not come back after a crash' }
 Shot '4-taskbar-back'
 
+# Nook must never blink: not over a small window, not over the desktop, not while the notch or a widget has the focus.
+$middle = [int]([Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width / 2)
+$blinks = 0
+function Steady($what) {
+  Start-Sleep 1
+  $n = [Win]::Blinks($app.Id, 3000); $script:blinks += $n
+  "$what`: $n blinks, front window $([Win]::Front())" | Tee-Object "$out/blinks.txt" -Append
+}
+$small = Start-Process notepad -PassThru; Start-Sleep 3
+Steady 'small window in front'
+[Win]::Click($middle, 3); Steady 'notch open over a small window'
+[Win]::Click($middle - 156, 24); Steady 'notch clicked over a small window'
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+[Win]::Click(300, 640); Steady 'desktop clicked'
+[Win]::Click($middle, 3); [Win]::Click($middle - 156, 24); Steady 'notch clicked over the desktop'
+[Win]::Click($middle + 340, 60); Steady 'widget clicked'
+Stop-Process -Id $small.Id -ErrorAction SilentlyContinue
+
+# The same with Nook's own window open, and under a layer like the ones graphics drivers draw over the whole screen.
+Start-Process $exe.FullName; Start-Sleep 4
+[Win]::Click($middle, 3); [Win]::Click($middle - 156, 24); Steady 'notch clicked with the app open'
+[Win]::Click($middle - 120, 24); Steady 'notch tab changed with the app open'
+Shot '4b-app-and-notch'
+$form = @'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Windows.Forms.Primitives, System.ComponentModel.Primitives, System.Drawing.Primitives 'public class Layer : System.Windows.Forms.Form { public static int Ex; protected override System.Windows.Forms.CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= Ex; return p; } } }'
+[Layer]::Ex = EXSTYLE
+$f = New-Object Layer; $f.Text = 'Smoke'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'
+$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 'Navy'; if (EXSTYLE) { $f.Opacity = 0.05; $f.TopMost = $true }
+$f.Add_Shown({ if (-not EXSTYLE) { $f.Activate() } }); [Windows.Forms.Application]::Run($f)
+'@
+function Form($ex) { $form.Replace('EXSTYLE', $ex) | Set-Content "$out/form.ps1"; Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', "$out/form.ps1" -PassThru }
+$shown = [Win]::Shown($app.Id)
+$layer = Form '0x08080020'; Start-Sleep 6
+Steady 'under a click-through layer'
+[Win]::Click(300, 640); Steady 'desktop clicked under the layer'
+[Win]::Click($middle, 3); [Win]::Click($middle - 156, 24); Steady 'notch clicked under the layer'
+$under = [Win]::Shown($app.Id)
+Stop-Process -Id $layer.Id -ErrorAction SilentlyContinue; Start-Sleep 1
+$movie = Form '0'; Start-Sleep 6
+[Win]::Click(300, 640); Steady 'full-screen app in front'
+$covered = [Win]::Shown($app.Id); Shot '4c-full-screen'
+Stop-Process -Id $movie.Id -ErrorAction SilentlyContinue; Start-Sleep 2
+"Nook windows shown: $shown, under the layer $under, behind a full-screen app $covered, after it $([Win]::Shown($app.Id))" | Tee-Object "$out/blinks.txt" -Append
+
+# The user's own wallpaper and cursor, the startup entry, and the notch over a maximised window.
+$arrow = [Win]::ArrowHotspot()
+Stop-Process -Id $app.Id -Force; Start-Sleep 2
+$media = New-Item -ItemType Directory -Force "$env:APPDATA/app.nook.desktop/media"
+function Picture($file, $w, $h, $color) {
+  $img = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($img)
+  $g.Clear($color); $g.FillEllipse([Drawing.Brushes]::Gold, $w / 4, $h / 4, $w / 2, $h / 2); $img.Save("$media/$file"); $g.Dispose(); $img.Dispose()
+}
+$paper = '0123456789abcdef0123456789abcdef.png'; $tip = 'fedcba9876543210fedcba9876543210.png'
+Picture $paper 1600 900 ([Drawing.Color]::DarkRed); Picture $tip 64 64 ([Drawing.Color]::Transparent)
+$s = Get-Content $state -Raw | ConvertFrom-Json
+$set = @{
+  own = @(@{ id = "own:$paper"; file = $paper; kind = 'image'; name = 'Test'; thumb = ''; accent = '#ffd000'; tint = '#802020'; dark = '#100404' })
+  scene = "own:$paper"; effect = 'still'; cursor = @{ file = $tip; size = 32; hotX = 0.5; hotY = 0.5 }
+}
+$set.Keys | ForEach-Object { $s | Add-Member -Force $_ $set[$_] }
+$s.parts.autostart = $true
+$s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+$app = Start-Process $exe.FullName -ArgumentList '--autostart' -PassThru; Start-Sleep 12
+Shot '4d-own-wallpaper'
+$seen = (New-Object Drawing.Bitmap "$out/4d-own-wallpaper.png").GetPixel(60, [int]([Windows.Forms.SystemInformation]::PrimaryMonitorSize.Height * 0.7))
+if ($seen.R -lt 100 -or $seen.G -gt 60) { throw "The own wallpaper is not shown, the pixel is $seen" }
+$own = [Win]::ArrowHotspot()
+"Cursor hotspot before $arrow, with an own cursor $own" | Tee-Object "$out/blinks.txt" -Append
+if ($own -eq $arrow) { throw 'The own cursor was not used' }
+$run = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
+$entry = (Get-ItemProperty $run).Nook
+if ($entry -notlike '*nook.exe*--autostart*') { throw "Starting with Windows is not set up: $entry" }
+$big = Start-Process notepad -WindowStyle Maximized -PassThru; Start-Sleep 4
+Shot '4e-maximised'
+Stop-Process -Id $big.Id -ErrorAction SilentlyContinue
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {
@@ -95,8 +195,13 @@ if (-not $app.WaitForExit(10000)) { throw 'Nook did not quit when asked' }
 Start-Sleep 2
 Shot '7-after-quit'
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar is gone after quitting' }
+if ([Win]::ArrowHotspot() -ne $arrow) { throw 'The cursor did not come back after quitting' }
 
 $uninstall = Get-ChildItem "$env:LOCALAPPDATA/Nook/uninstall*.exe" | Select-Object -First 1
 Start-Process $uninstall.FullName -ArgumentList '/S' -Wait; Start-Sleep 5
 if (Test-Path $exe.FullName) { throw 'Uninstalling left Nook behind' }
+if ((Get-ItemProperty $run).Nook) { throw 'Uninstalling left the startup entry behind' }
+if ($under -lt $shown) { throw 'A click-through layer hid the notch' }
+if ($covered -ge $shown) { throw 'A full-screen app did not hide the notch' }
+if ($blinks) { throw "Nook blinked $blinks times" }
 'Smoke test passed'

@@ -1,19 +1,28 @@
 /** Painting toolkit shared by every scene: colour, per-pixel fields, mist, glow, reflections, finishing. */
 import { clamp, fbm, lerp, mulberry, noise, smooth, type Rng } from './noise';
 
-export type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+/** Whatever can hold pixels here: a DOM canvas on the page, an OffscreenCanvas inside a worker. */
+export type Surface = HTMLCanvasElement | OffscreenCanvas;
 export type RGB = readonly [number, number, number];
 export type Stops = readonly (readonly [number, string])[];
 type Mode = GlobalCompositeOperation;
 
 /** The picture being painted. `u` is one 1080p pixel, so sizes scale with height. `a` is the aspect ratio. */
-export interface Stage { c: HTMLCanvasElement; g: Ctx; w: number; h: number; u: number; a: number; rand: Rng }
+export interface Stage { c: Surface; g: Ctx; w: number; h: number; u: number; a: number; rand: Rng }
 
-export function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  const g = c.getContext('2d')!;
+export function canvas(w: number, h: number): [Surface, Ctx] {
+  const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
+  let c: Surface, g: Ctx | null;
+  if (typeof document === 'undefined') {
+    c = new OffscreenCanvas(W, H);
+    g = c.getContext('2d');
+  } else {
+    c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    g = c.getContext('2d');
+  }
+  if (!g) throw new Error(`No 2D canvas of ${W}x${H}`);
   g.imageSmoothingQuality = 'high';
   return [c, g];
 }
@@ -254,8 +263,8 @@ export function bloom(s: Stage, strength: number, radius = 0.02): void {
   s.g.restore();
 }
 
-let grainTile: HTMLCanvasElement | undefined;
-function grain(): HTMLCanvasElement {
+let grainTile: Surface | undefined;
+function grain(): Surface {
   if (grainTile) return grainTile;
   const [c, g] = canvas(512, 512);
   const img = g.createImageData(512, 512), r = mulberry(7);

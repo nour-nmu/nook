@@ -4,7 +4,7 @@ import { messages } from '../core/store';
 import type { AudioSession, Panel, PowerAction } from '../core/types';
 import { Dots } from '../ui/Dots';
 import { Icon, type IconName } from '../ui/Icon';
-import { useClock } from '../widgets';
+import { useClock } from '../core/clock';
 
 const POWER: [PowerAction, string][] = [['lock', 'Lock'], ['sleep', 'Sleep'], ['restart', 'Restart'], ['shutdown', 'Shut down']];
 

@@ -145,6 +145,46 @@ impl Picture {
         Picture { width, height, rgba }
     }
 
+    /// Scales by averaging the area under each new pixel. Colours are weighted by their alpha, so transparent pixels
+    /// do not bleed into the edges.
+    pub fn resize(&self, width: u32, height: u32) -> Picture {
+        let premultiplied = self.rgba.as_chunks::<4>().0.iter().map(|p| {
+            let a = f32::from(p[3]);
+            [f32::from(p[0]) * a, f32::from(p[1]) * a, f32::from(p[2]) * a, a]
+        });
+        let rows = average(&premultiplied.collect::<Vec<_>>(), self.width as usize, width as usize);
+        // The first pass left the image on its side, so the same pass works on the columns and turns it back.
+        let px = average(&rows, self.height as usize, height as usize);
+        let straight = |p: &[f32; 4]| {
+            let a = p[3];
+            let c = |v: f32| if a > 0.0 { (v / a).round() as u8 } else { 0 };
+            [c(p[0]), c(p[1]), c(p[2]), a.round() as u8]
+        };
+        Picture { width, height, rgba: px.iter().flat_map(straight).collect() }
+    }
+
+    /// Any PNG up to `max_side`.
+    pub fn decode_png(bytes: &[u8], max_side: u32) -> Option<Self> {
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+        let mut reader = decoder.read_info().ok()?;
+        let (width, height) = reader.info().size();
+        if width.max(height) > max_side {
+            return None;
+        }
+        let mut px = vec![0; reader.output_buffer_size()?];
+        let info = reader.next_frame(&mut px).ok()?;
+        px.truncate(info.buffer_size());
+        let rgba = match info.color_type {
+            png::ColorType::Rgba => px,
+            png::ColorType::GrayscaleAlpha => {
+                px.as_chunks::<2>().0.iter().flat_map(|[v, a]| [*v, *v, *v, *a]).collect()
+            }
+            _ => return None,
+        };
+        Some(Picture { width, height, rgba })
+    }
+
     pub fn to_png(&self) -> Option<Vec<u8>> {
         encode_png(self.width, self.height, &self.rgba)
     }
@@ -156,6 +196,27 @@ impl Picture {
         let info = reader.next_frame(&mut rgba).ok()?;
         (info.color_type == png::ColorType::Rgba).then_some(Picture { width: info.width, height: info.height, rgba })
     }
+}
+
+/// Resamples rows of `from` pixels to `to` pixels and returns the result transposed.
+fn average(px: &[[f32; 4]], from: usize, to: usize) -> Vec<[f32; 4]> {
+    let rows: Vec<_> = px.chunks_exact(from.max(1)).collect();
+    let step = from as f32 / to as f32;
+    let mut out = Vec::with_capacity(to * rows.len());
+    for x in 0..to {
+        let (start, end) = (x as f32 * step, (x + 1) as f32 * step);
+        let covered: Vec<(usize, f32)> = (start as usize..(end.ceil() as usize).min(from))
+            .map(|i| (i, ((end.min((i + 1) as f32) - start.max(i as f32)) / step).max(0.0)))
+            .collect();
+        for row in &rows {
+            let mut sum = [0.0; 4];
+            for (i, weight) in &covered {
+                sum.iter_mut().zip(row[*i]).for_each(|(s, v)| *s += v * weight);
+            }
+            out.push(sum);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -226,5 +287,46 @@ mod tests {
         let s = p.shrink(2);
         assert_eq!((s.width, s.height, s.rgba), (2, 1, [50, 50, 50, 255].repeat(2)));
         assert_eq!(p.shrink(100).width, 4);
+    }
+
+    #[test]
+    fn resize_averages_without_bleeding() {
+        // Opaque white beside invisible black: the edge stays white and only its alpha drops.
+        let p = Picture { width: 2, height: 2, rgba: [[255; 4], [0; 4], [255; 4], [0; 4]].concat() };
+        assert_eq!(p.resize(1, 1).rgba, [255, 255, 255, 128]);
+        let steps =
+            Picture { width: 3, height: 1, rgba: [0u8, 90, 180].iter().flat_map(|v| [*v, *v, *v, 255]).collect() };
+        let two = steps.resize(2, 1);
+        assert_eq!((two.rgba[0], two.rgba[4], two.rgba[3]), (30, 150, 255));
+        let same = picture().resize(3, 2);
+        assert_eq!((same.rgba, same.width), (picture().rgba, 3));
+        let big = picture().resize(9, 4);
+        assert_eq!((big.rgba.len(), &big.rgba[..4]), (9 * 4 * 4, &picture().rgba[..4]));
+        assert_eq!(big.rgba[big.rgba.len() - 4..], picture().rgba[20..]);
+    }
+
+    #[test]
+    fn decodes_every_kind_of_png() {
+        let encode = |color, depth, data: &[u8]| {
+            let mut out = Vec::new();
+            let mut e = png::Encoder::new(&mut out, 2, 1);
+            e.set_color(color);
+            e.set_depth(depth);
+            if color == png::ColorType::Indexed {
+                e.set_palette(vec![1, 2, 3, 4, 5, 6]);
+                e.set_trns(vec![255, 0]);
+            }
+            e.write_header().unwrap().write_image_data(data).unwrap();
+            Picture::decode_png(&out, 64).unwrap().rgba
+        };
+        use png::{BitDepth::*, ColorType::*};
+        assert_eq!(encode(Rgba, Eight, &[1, 2, 3, 4, 5, 6, 7, 8]), [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(encode(Rgb, Eight, &[1, 2, 3, 4, 5, 6]), [1, 2, 3, 255, 4, 5, 6, 255]);
+        assert_eq!(encode(Grayscale, Eight, &[7, 9]), [7, 7, 7, 255, 9, 9, 9, 255]);
+        assert_eq!(encode(GrayscaleAlpha, Eight, &[7, 1, 9, 2]), [7, 7, 7, 1, 9, 9, 9, 2]);
+        assert_eq!(encode(Indexed, One, &[0b0100_0000]), [1, 2, 3, 255, 4, 5, 6, 0]);
+        assert_eq!(encode(Grayscale, Sixteen, &[7, 0, 9, 0]), [7, 7, 7, 255, 9, 9, 9, 255]);
+        assert!(Picture::decode_png(&picture().to_png().unwrap(), 2).is_none());
+        assert!(Picture::decode_png(b"\x89PNG\r\n\x1a\n", 64).is_none());
     }
 }

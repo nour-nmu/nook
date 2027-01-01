@@ -1,34 +1,18 @@
 import type { FunctionComponent } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { backend } from '../core/backend';
+import { useClock } from '../core/clock';
 import { lyric } from '../core/music';
 import { media, minute, patch, state } from '../core/store';
 import { dayKey, daysUntil, moon, weekOf } from '../core/time';
-import type { Weather, WidgetId } from '../core/types';
+import type { WidgetId } from '../core/types';
+import { degrees, useWeather, weatherWord } from '../core/weather';
 import { addTask, AddField, Controls, Progress, TaskList } from '../ui/bits';
 import { Dots } from '../ui/Dots';
-
-const WEATHER: [number, string][] = [[0, 'Clear'], [3, 'Cloudy'], [48, 'Foggy'], [67, 'Rainy'], [77, 'Snowy'], [82, 'Showers'], [86, 'Snowy'], [99, 'Stormy']];
-export const weatherWord = (code: number): string => WEATHER.find(([max]) => code <= max)?.[1] ?? '';
-
-export function useClock() {
-  void minute.value;
-  const d = new Date();
-  return { time: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, date: d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) };
-}
+import { Analog, Breathe, Buddy, Calendar, FocusTimer, Forecast, Launcher, Note, Quote, System, World, Year } from './extra';
 
 function Clock() {
   const { time, date } = useClock();
-  const [weather, setWeather] = useState<Weather | null>(null);
-  const { city } = state.value;
-  const halfHour = Math.floor(minute.value / 30);
-  useEffect(() => {
-    if (!city) { setWeather(null); return; }
-    let stale = false;
-    backend().weatherGet(city).then((w) => { if (!stale) setWeather(w); }, console.warn);
-    return () => { stale = true; };
-  }, [city, halfHour]);
-  return <><Dots text={time} height={42} /><p>{date}</p>{weather && <small>{Math.round(weather.tempC)}° {weatherWord(weather.code)}, {weather.place}</small>}</>;
+  const weather = useWeather();
+  return <><Dots text={time} height={42} /><p>{date}</p>{weather && <small>{degrees(weather.tempC)} {weatherWord(weather.code)}, {weather.place}</small>}</>;
 }
 
 function Music() {
@@ -147,4 +131,16 @@ export const WIDGET_INFO: Record<WidgetId, { name: string; hint: string; Body: F
   moon: { name: 'Moon', hint: 'How it looks tonight', Body: Moon },
   countdown: { name: 'Countdown', hint: 'Days until something nice', Body: Countdown },
   photos: { name: 'Photos', hint: 'Two of your pictures', Body: Photos },
+  analog: { name: 'Round clock', hint: 'With real hands', Body: Analog },
+  calendar: { name: 'Calendar', hint: 'The month at a glance', Body: Calendar },
+  weather: { name: 'Weather', hint: 'Now and the next five days', Body: Forecast },
+  timer: { name: 'Focus timer', hint: 'Start it from the desktop', Body: FocusTimer },
+  note: { name: 'Sticky note', hint: 'Write on your desktop', Body: Note },
+  system: { name: 'This PC', hint: 'Processor, memory, battery', Body: System },
+  world: { name: 'World clock', hint: 'Up to four cities', Body: World },
+  year: { name: 'Year', hint: 'A dot for every day', Body: Year },
+  launcher: { name: 'Quick launch', hint: 'Your pinned apps', Body: Launcher },
+  quote: { name: 'Kind words', hint: 'A new line every day', Body: Quote },
+  breathe: { name: 'Breathe', hint: 'In, hold, and out', Body: Breathe },
+  buddy: { name: 'Your cat', hint: 'Feed it when it is hungry', Body: Buddy },
 };

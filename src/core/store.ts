@@ -8,7 +8,7 @@ export const media = signal<Media | null>(null);
 export const apps = signal<App[]>([]);
 export const windows = signal<Rect[]>([]);
 export const tab = signal<MainTab>('home');
-/** Null until this window has reported a pointer position. Not for rendering: it changes 30 times a second. */
+/** Null until this window has reported a pointer position. Not for rendering: it changes 60 times a second. */
 export const cursor: { current: { x: number; y: number } | null } = { current: null };
 /** Ticks once a second, aligned to the clock. */
 export const now = signal(Date.now());
@@ -20,6 +20,11 @@ export const downloads = signal<Download[]>([]);
 export const call = signal<Call | null>(null);
 /** The last few notifications, newest first. Kept in memory only. */
 export const messages = signal<Message[]>([]);
+
+export const togglePin = ({ path }: App): void => {
+  const { pinned } = state.value;
+  patch({ pinned: pinned.includes(path) ? pinned.filter((p) => p !== path) : [...pinned, path] });
+};
 
 /** Applied locally at once, then confirmed by the host's `state` event. */
 export function patch(change: Partial<State>): void {

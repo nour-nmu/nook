@@ -1,6 +1,6 @@
 //! Shared state and the background loop helper.
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::log::OrWarn;
-use crate::native::apps::Apps;
+use crate::native::apps::{Apps, Looks};
 use crate::native::desktop::Host;
 use crate::native::window;
 use crate::store::Store;
@@ -22,12 +22,20 @@ pub struct Surface {
     hwnd: AtomicIsize,
     /// Set once the page has registered its hit rects, so it is known to be running.
     pub ready: AtomicBool,
+    /// Counts page starts. Whatever a page was told before belongs to an older one.
+    pub loads: AtomicU32,
     pub rects: Mutex<Vec<Rect>>,
 }
 
 impl Surface {
     const fn new(label: &'static str) -> Self {
-        Surface { label, hwnd: AtomicIsize::new(0), ready: AtomicBool::new(false), rects: Mutex::new(Vec::new()) }
+        Surface {
+            label,
+            hwnd: AtomicIsize::new(0),
+            ready: AtomicBool::new(false),
+            loads: AtomicU32::new(0),
+            rects: Mutex::new(Vec::new()),
+        }
     }
 
     pub fn set_hwnd(&self, hwnd: isize) {
@@ -57,6 +65,7 @@ pub struct Nook {
     pub foreground: AtomicIsize,
     pub media: Mutex<Option<Media>>,
     pub apps: Mutex<Apps>,
+    pub looks: Looks,
     pub tools: Tools,
     pub closing: AtomicBool,
 }
@@ -73,9 +82,14 @@ impl Nook {
             foreground: AtomicIsize::new(0),
             media: Mutex::new(None),
             apps: Mutex::new(Apps::default()),
+            looks: Looks::default(),
             tools,
             closing: AtomicBool::new(false),
         }
+    }
+
+    pub fn surface(&self, label: &str) -> Option<&Surface> {
+        [&self.wallpaper, &self.desktop, &self.overlay, &self.search].into_iter().find(|s| s.label == label)
     }
 
     pub fn is_surface(&self, hwnd: isize) -> bool {

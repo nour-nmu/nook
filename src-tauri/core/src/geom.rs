@@ -80,11 +80,6 @@ pub fn click_through(current: bool, over_rect: bool, press: Press) -> bool {
     }
 }
 
-/// A maximised window with a caption can also cover the monitor (auto-hidden taskbar) but is not full screen.
-pub fn is_fullscreen(window: &PxRect, monitor: &PxRect, maximised: bool, captioned: bool) -> bool {
-    window.covers(monitor) && !(maximised && captioned)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,15 +113,6 @@ mod tests {
     fn foreign_drags_reach_and_leave_the_rects() {
         assert!(!click_through(true, true, Press::Foreign));
         assert!(click_through(false, false, Press::Foreign));
-    }
-
-    #[test]
-    fn fullscreen_is_not_maximised() {
-        let max = PxRect { left: -8, top: -8, right: 1928, bottom: 1088 };
-        assert!(is_fullscreen(&MONITOR, &MONITOR, false, false));
-        assert!(is_fullscreen(&max, &MONITOR, true, false));
-        assert!(!is_fullscreen(&max, &MONITOR, true, true));
-        assert!(!is_fullscreen(&PxRect { bottom: 1040, ..MONITOR }, &MONITOR, false, false));
     }
 
     #[test]

@@ -11,6 +11,11 @@
   !insertmacro NOOK_QUIT
 !macroend
 
+; Reinstalling can run the old uninstaller, which removes the autostart entry. This writes it again if it is switched on.
+!macro NSIS_HOOK_POSTINSTALL
+  ExecWait '"$INSTDIR\nook.exe" --quit'
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro NOOK_QUIT
 !macroend

@@ -1,5 +1,5 @@
 import { clamp, fbm, lerp, noise, smooth } from '../noise';
-import { bloom, facets, fade, fillBelow, fillGradient, finish, glints, glow, mist, reflect, ridge, shade, stars, type Ctx, type Stage } from '../kit';
+import { bloom, canvas, facets, fade, fillBelow, fillGradient, finish, glints, glow, mist, reflect, ridge, shade, stars, type Ctx, type Stage, type Surface } from '../kit';
 import { grass, pineRow } from '../trees';
 import { wisps } from '../clouds';
 import { drifts } from '../drifts';
@@ -96,10 +96,8 @@ export function aurora(s: Stage): void {
   fillGradient(s, [[0, '#04081c'], [0.45, '#08203a'], [0.7, '#12454f'], [1, '#0a2030']]);
   stars(s, 2100, 0.68, (_, y) => smooth(0.7, 0.35, y));
   // Curtains are stacked slivers of light following a folding path, so folds brighten where they overlap.
-  const strip = (stops: readonly (readonly [number, string, number])[]): HTMLCanvasElement => {
-    const c = document.createElement('canvas');
-    c.width = 1; c.height = 256;
-    const cg = c.getContext('2d')!, lg = cg.createLinearGradient(0, 0, 0, 256);
+  const strip = (stops: readonly (readonly [number, string, number])[]): Surface => {
+    const [c, cg] = canvas(1, 256), lg = cg.createLinearGradient(0, 0, 0, 256);
     for (const [t, col, al] of stops) lg.addColorStop(t, fade(col, al));
     cg.fillStyle = lg;
     cg.fillRect(0, 0, 1, 256);

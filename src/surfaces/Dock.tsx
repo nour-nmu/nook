@@ -1,13 +1,7 @@
 import { backend } from '../core/backend';
-import { apps, patch, state } from '../core/store';
-import type { App } from '../core/types';
+import { apps, state, togglePin } from '../core/store';
 import { Icon } from '../ui/Icon';
-import { useClock } from '../widgets';
-
-const togglePin = ({ path }: App) => {
-  const { pinned } = state.value;
-  patch({ pinned: pinned.includes(path) ? pinned.filter((p) => p !== path) : [...pinned, path] });
-};
+import { useClock } from '../core/clock';
 
 export function Dock({ onClock }: { onClock: () => void }) {
   const { time } = useClock();

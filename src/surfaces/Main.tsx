@@ -2,32 +2,23 @@ import { useEffect, useRef } from 'preact/hooks';
 import { BREED_NAMES } from '../cat/sprites';
 import { backend } from '../core/backend';
 import * as focus from '../core/focus';
-import { applyLook, CURSOR_COLORS, LOOKS, nextLook, type Look } from '../core/looks';
-import { now, patch, state, tab } from '../core/store';
+import { LOOKS, nextLook } from '../core/looks';
+import { useClock } from '../core/clock';
+import { apps, now, patch, state, tab, togglePin } from '../core/store';
 import { clockText } from '../core/time';
-import { BREEDS, EFFECTS, MATERIALS, SCENES, WIDGETS, type CatMode, type MainTab, type State, type WidgetId } from '../core/types';
-import { SCENE_INFO } from '../scenes';
-import { addTask, AddField, CAT_MODES, CatSprite, Chip, feedCat, TaskList, Toggle } from '../ui/bits';
+import { BREEDS, WIDGETS, type CatMode, type MainTab, type State, type WidgetId } from '../core/types';
+import { addTask, AddField, CAT_MODES, CatSprite, Chip, feedCat, FilePick, TaskList, Toggle } from '../ui/bits';
 import { AskDialog } from '../ui/Ask';
 import { Dots } from '../ui/Dots';
 import { Icon } from '../ui/Icon';
-import { Thumb } from '../ui/Thumb';
 import { Space } from '../space/Space';
 import { Boost } from '../tools/Boost';
 import { Tools } from '../tools/Tools';
-import { useClock, WIDGET_INFO } from '../widgets';
+import { WIDGET_INFO } from '../widgets';
+import { placeOf } from '../widgets/extra';
+import { LookCard, Looks } from './Looks';
 
 const TABS: Record<MainTab, string> = { home: 'Home', space: 'Space', focus: 'Focus', cat: 'Cat', widgets: 'Widgets', looks: 'Looks', tools: 'Tools', boost: 'Boost', settings: 'Settings' };
-const title = (id: string) => id[0].toUpperCase() + id.slice(1);
-
-function LookCard({ look, onPick }: { look: Look; onPick?: () => void }) {
-  const on = state.value.look === look.id;
-  return (
-    <button class={`look ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { patch(applyLook(look, state.value)); onPick?.(); }}>
-      <Thumb scene={look.scene} /><span>{look.name}</span><CatSprite breed={look.breed} scale={2} />
-    </button>
-  );
-}
 
 function Home() {
   const { time, date } = useClock();
@@ -92,6 +83,7 @@ function CatTab() {
   );
 }
 
+const ZONES = Intl.supportedValuesOf('timeZone');
 async function shrink(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
@@ -107,15 +99,15 @@ function Widgets() {
   const placed = (id: WidgetId) => s.widgets.some((w) => w.id === id);
   const flip = (id: WidgetId) => patch({ widgets: placed(id) ? s.widgets.filter((w) => w.id !== id) : [...s.widgets, { id, x: 0.5, y: 0.35 }] });
   const setHabits = (habits: State['habits']) => patch({ habits });
-  const addPhotos = async (files: FileList | null) => {
+  const addPhotos = async (files: File[]) => {
     try {
-      const added = await Promise.all([...(files ?? [])].slice(0, 2).map(shrink));
+      const added = await Promise.all(files.slice(0, 2).map(shrink));
       if (added.length) patch({ photos: [...added, ...state.value.photos].slice(0, 2) });
     } catch (e) { console.warn('Could not read that picture', e); }
   };
   return (
     <section>
-      <h1>Your widgets</h1><p>Click one to put it on your desktop, click again to take it off. Drag them anywhere.</p>
+      <h1>Your widgets</h1><p>Click one to put it on your desktop, click again to take it off. Drag them anywhere, and point at one to change its size.</p>
       <div class="widget-grid">{WIDGETS.map((id) => {
         const { name, hint, Body } = WIDGET_INFO[id];
         return (
@@ -134,28 +126,15 @@ function Widgets() {
           <ul class="tasks">{s.habits.map((h) => <li key={h.id}><span>{h.name}</span><button class="ghost tiny" aria-label={`Delete ${h.name}`} onClick={() => setHabits(s.habits.filter((o) => o.id !== h.id))}><Icon name="close" size={12} /></button></li>)}</ul>
           {s.habits.length < 5 && <AddField placeholder="Add a habit" onAdd={(name) => setHabits([...s.habits, { id: crypto.randomUUID(), name, days: [] }])} />}</article>
         <article class="card"><h2>Weather and photos</h2>
-          <input value={s.city} maxLength={60} placeholder="Your city, for the clock" aria-label="City" onChange={(e) => patch({ city: e.currentTarget.value.trim() })} />
-          <label class="file">Choose up to 2 photos<input type="file" accept="image/*" multiple onChange={(e) => { void addPhotos(e.currentTarget.files); e.currentTarget.value = ''; }} /></label>
+          <input value={s.city} maxLength={60} placeholder="Your city, for the weather" aria-label="City" onChange={(e) => patch({ city: e.currentTarget.value.trim() })} />
+          <FilePick accept="image/*" multiple onFiles={(f) => { void addPhotos(f); }}>Choose up to 2 photos</FilePick>
           <div class="row"><small>Water goal</small>{[6, 8, 10].map((n) => <Chip key={n} on={s.water.goal === n} onClick={() => patch({ water: { ...s.water, goal: n } })}>{n}</Chip>)}</div></article>
-      </div>
-    </section>
-  );
-}
-
-function Looks() {
-  const s = state.value;
-  const custom = (p: Partial<State>) => patch({ ...p, look: null });
-  return (
-    <section>
-      <h1>One click, new desktop</h1>
-      <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} />)}</div>
-      <h2>Mix your own</h2>
-      <div class="mix">
-        <b>Material</b><div class="row">{MATERIALS.map((m) => <Chip key={m} on={s.material === m} onClick={() => custom({ material: m })}><i class="swatch" data-material={m} />{title(m)}</Chip>)}</div>
-        <b>Weather</b><div class="row">{EFFECTS.map((e) => <Chip key={e} on={s.effect === e} onClick={() => custom({ effect: e })}>{title(e)}</Chip>)}</div>
-        <b>Cursor</b><div class="row"><Chip on={!s.cursor} onClick={() => custom({ cursor: null })}>Yours</Chip>{CURSOR_COLORS.map((c) => (
-          <button key={c} class={`cursor ${s.cursor === c ? 'on' : ''}`} aria-pressed={s.cursor === c} aria-label={`Heart cursor ${c}`} style={{ color: c }} onClick={() => custom({ cursor: c })}><Icon name="heart" size={22} /></button>))}</div>
-        <b>Wallpaper</b><div class="row scenes">{SCENES.map((id) => <button key={id} class={s.scene === id ? 'on' : ''} aria-pressed={s.scene === id} title={SCENE_INFO[id].name} aria-label={SCENE_INFO[id].name} onClick={() => custom({ scene: id })}><Thumb scene={id} /></button>)}</div>
+        <article class="card"><h2>Quick launch</h2><small>Open an app and it appears here. Pick the ones you want on your desktop.</small>
+          <div class="row">{apps.value.map((a) => <Chip key={a.path} on={s.pinned.includes(a.path)} onClick={() => togglePin(a)}>{a.name}</Chip>)}</div></article>
+        <article class="card"><h2>World clock</h2>
+          <ul class="tasks">{s.zones.map((z) => <li key={z}><span>{placeOf(z)}</span><button class="ghost tiny" aria-label={`Delete ${placeOf(z)}`} onClick={() => patch({ zones: s.zones.filter((o) => o !== z) })}><Icon name="close" size={12} /></button></li>)}</ul>
+          {s.zones.length < 4 && <select aria-label="Add a city" value="" onChange={(e) => { const z = e.currentTarget.value; if (z && !s.zones.includes(z)) patch({ zones: [...s.zones, z] }); }}>
+            <option value="">Add a city</option>{ZONES.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ').replace('/', ', ')}</option>)}</select>}</article>
       </div>
     </section>
   );
@@ -166,16 +145,35 @@ const PARTS: [keyof State['parts'], string, string?][] = [
   ['replaceTaskbar', 'Hide the Windows taskbar', 'It comes back when you switch this off or quit Nook'], ['notch', 'Notch at the top of the screen'], ['cat', 'Cat on my desktop'],
   ['search', 'Search with Alt + Space'], ['clipboard', 'Clipboard history', 'Kept in memory only, and gone when Nook closes'],
   ['messages', 'Messages in the notch', 'Shows Windows notifications. Windows may ask you to allow it'],
-  ['lyrics', 'Live lyrics', 'Sends the song name and artist to lrclib.net'], ['autostart', 'Start Nook with Windows'],
+  ['lyrics', 'Live lyrics', 'Sends the song name and artist to lrclib.net'],
 ];
+const setPart = (k: keyof State['parts'], on: boolean) => patch({ parts: { ...state.value.parts, [k]: on } });
+const Startup = () => <Toggle label="Start Nook with Windows" hint="It opens quietly, without this window" on={state.value.parts.autostart} onChange={(on) => setPart('autostart', on)} />;
+
+/** One setting with a few answers. */
+function Choice<T extends string | number | boolean>({ label, hint, value, options, onPick }: { label: string; hint?: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
+  return <div class="toggle" role="group" aria-label={label}><span>{label}{hint && <small>{hint}</small>}</span><div class="row">{options.map(([v, name]) => <Chip key={name} on={v === value} onClick={() => onPick(v)}>{name}</Chip>)}</div></div>;
+}
 
 function Settings() {
-  const { parts, dockSize } = state.value;
+  const { parts, dockSize, style } = state.value;
+  const set = (s: Partial<State['style']>) => patch({ style: { ...style, ...s } });
   return (
     <section class="narrow">
-      <h1>Settings</h1><p>Use all of it, or only the cat.</p>
-      <article class="card">{PARTS.filter(([k]) => k !== 'replaceTaskbar' || parts.dock).map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={parts[k]} onChange={(on) => patch({ parts: { ...parts, [k]: on } })} />)}
-        <div class="toggle"><span>Dock size</span><div class="row">{(['small', 'medium', 'large'] as const).map((d) => <Chip key={d} on={dockSize === d} onClick={() => patch({ dockSize: d })}>{title(d)}</Chip>)}</div></div></article>
+      <h1>Settings</h1>
+      <article class="card"><Startup /></article>
+      <h2>What you see</h2>
+      <article class="card">{PARTS.filter(([k]) => k !== 'replaceTaskbar' || parts.dock).map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={parts[k]} onChange={(on) => setPart(k, on)} />)}
+        {parts.dock && <Choice label="Dock size" value={dockSize} options={[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]} onPick={(d) => patch({ dockSize: d })} />}</article>
+      <h2>Notch</h2>
+      <article class="card">
+        <Choice label="When a window is under it" hint="A line never covers your tabs. Rest the mouse on it to open the notch" value={style.notchOver} options={[['slim', 'Thin line'], ['hide', 'Hide'], ['full', 'Stay']]} onPick={(notchOver) => set({ notchOver })} />
+        <Choice label="Opens when I" value={style.notchOpens} options={[['hover', 'Point at it'], ['click', 'Click it']]} onPick={(notchOpens) => set({ notchOpens })} /></article>
+      <h2>Clock, weather and motion</h2>
+      <article class="card">
+        <Choice label="Clock" value={style.hour12} options={[[false, '24 hours'], [true, '12 hours']]} onPick={(hour12) => set({ hour12 })} />
+        <Choice label="Temperature" value={style.fahrenheit} options={[[false, '°C'], [true, '°F']]} onPick={(fahrenheit) => set({ fahrenheit })} />
+        <Choice label="Motion" hint="Saving energy helps on older laptops" value={style.fps} options={[[60, 'Smooth'], [30, 'Save energy']]} onPick={(fps) => set({ fps })} /></article>
       <button class="chip quit" onClick={() => { void backend().quit(); }}><Icon name="power" size={15} /> Quit Nook and restore my desktop</button>
     </section>
   );
@@ -185,8 +183,8 @@ const VIEWS = { home: Home, space: Space, focus: Focus, cat: CatTab, widgets: Wi
 
 function Welcome() {
   const done = () => { patch({ onboarded: true }); };
-  return <section><h1>Welcome. Pick a look.</h1><p>Your wallpaper, widgets, cursor and cat change together. You can switch any time, and nothing about your PC is changed for good.</p>
-    <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><button class="primary fit" onClick={done}>Keep this one</button></section>;
+  return <section><h1>Welcome. Pick a look.</h1><p>Your wallpaper, widgets and cat change together. You can switch any time, and nothing about your PC is changed for good.</p>
+    <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><article class="card narrow"><Startup /></article><button class="primary fit" onClick={done}>Keep this one</button></section>;
 }
 
 export function Main() {

@@ -2,8 +2,9 @@
 use std::ffi::c_void;
 use std::mem::size_of;
 
-use nook_core::apps::{is_app_window, WindowFacts};
-use nook_core::geom::{is_fullscreen, PxRect};
+use nook_core::apps::{file_name, is_app_window, WindowFacts};
+use nook_core::fullscreen::{Role, Seen, Traits};
+use nook_core::geom::PxRect;
 use windows::core::BOOL;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
@@ -14,20 +15,14 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, GWL_EXSTYLE, GWL_STYLE,
-    GW_OWNER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    EnumWindows, GetClassNameW, GetForegroundWindow, GetLayeredWindowAttributes, GetWindow, GetWindowLongPtrW,
+    GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+    IsZoomed, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY,
+    WINDOW_EX_STYLE, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_THICKFRAME,
 };
 
-/// Shell surfaces that pass every other test but are not apps.
-const SHELL_CLASSES: [&str; 6] = [
-    "Progman",
-    "WorkerW",
-    "Shell_TrayWnd",
-    "Shell_SecondaryTrayWnd",
-    "XamlExplorerHostIslandWindow",
-    "Windows.UI.Core.CoreWindow",
-];
+use super::process;
 
 pub fn handle(hwnd: isize) -> HWND {
     HWND(hwnd as *mut c_void)
@@ -139,21 +134,59 @@ fn styles(hwnd: isize) -> (u32, u32) {
     unsafe { (GetWindowLongPtrW(handle(hwnd), GWL_STYLE) as u32, GetWindowLongPtrW(handle(hwnd), GWL_EXSTYLE) as u32) }
 }
 
-fn is_app(hwnd: isize) -> bool {
+/// True for a layered window that is not plainly opaque. Only windows blended as a whole report their opacity.
+fn is_see_through(hwnd: isize) -> bool {
+    let (mut alpha, mut flags) = (0, LAYERED_WINDOW_ATTRIBUTES_FLAGS(0));
+    // SAFETY: the out pointers outlive the call.
+    let known = unsafe { GetLayeredWindowAttributes(handle(hwnd), None, Some(&mut alpha), Some(&mut flags)) }.is_ok();
+    !known || flags.contains(LWA_COLORKEY) || (flags.contains(LWA_ALPHA) && alpha < 255)
+}
+
+fn look(hwnd: isize) -> Option<Seen> {
     if !is_visible(hwnd) {
-        return false;
+        return None;
     }
-    let (_, ex) = styles(hwnd);
+    let (style, ex) = styles(hwnd);
+    let has = |flag: WINDOW_EX_STYLE| ex & flag.0 != 0;
+    let class = class(hwnd);
+    let role = Role::of(Traits {
+        own: pid(hwnd) == std::process::id(),
+        class: &class,
+        tool: has(WS_EX_TOOLWINDOW),
+        no_activate: has(WS_EX_NOACTIVATE),
+        click_through: has(WS_EX_TRANSPARENT),
+        see_through: has(WS_EX_LAYERED) && is_see_through(hwnd),
+    });
+    let cloaked = attribute::<u32>(hwnd, DWMWA_CLOAKED).unwrap_or(0) != 0;
     let facts = WindowFacts {
         visible: true,
-        cloaked: attribute::<u32>(hwnd, DWMWA_CLOAKED).unwrap_or(0) != 0,
-        tool: ex & WS_EX_TOOLWINDOW.0 != 0,
-        app_window: ex & WS_EX_APPWINDOW.0 != 0,
+        cloaked,
+        tool: has(WS_EX_TOOLWINDOW),
+        app_window: has(WS_EX_APPWINDOW),
         // SAFETY: both accept any value.
         owned: unsafe { GetWindow(handle(hwnd), GW_OWNER) }.is_ok_and(|o| !o.is_invalid()),
         titled: unsafe { GetWindowTextLengthW(handle(hwnd)) } > 0,
     };
-    is_app_window(facts) && !SHELL_CLASSES.contains(&class(hwnd).as_str())
+    Some(Seen {
+        id: hwnd,
+        role,
+        rect: rect(hwnd)?,
+        hidden: cloaked || is_minimised(hwnd),
+        topmost: has(WS_EX_TOPMOST),
+        // SAFETY: accepts any value.
+        maximised: unsafe { IsZoomed(handle(hwnd)) }.as_bool(),
+        framed: style & WS_CAPTION.0 == WS_CAPTION.0 || style & WS_THICKFRAME.0 != 0,
+        app: is_app_window(facts) && !matches!(role, Role::Desktop | Role::Shell),
+    })
+}
+
+/// A window for the log, without its title, which can be private.
+pub fn describe(hwnd: isize) -> String {
+    let path = process::path(pid(hwnd)).unwrap_or_default();
+    let (style, ex) = styles(hwnd);
+    let r = rect(hwnd).unwrap_or_default();
+    let (class, exe) = (class(hwnd), file_name(&path));
+    format!("{exe}, class {class}, {}x{}, style {style:#010x}, extended {ex:#010x}", r.width(), r.height())
 }
 
 /// Every top-level window, front to back.
@@ -169,21 +202,12 @@ pub fn all() -> Vec<isize> {
     list
 }
 
-/// Normal app windows, front to back, minimised ones included.
-pub fn apps() -> Vec<isize> {
-    all().into_iter().filter(|h| is_app(*h)).collect()
+/// Every visible top-level window, front to back, minimised ones included.
+pub fn seen() -> Vec<Seen> {
+    all().into_iter().filter_map(look).collect()
 }
 
-/// Whether an app is full screen on `monitor`: the foreground window if it is there, else the front-most one there.
-pub fn fullscreen_on(monitor: &PxRect, foreground: isize, apps: &[isize]) -> bool {
-    let here = |h: &isize| !is_minimised(*h) && rect(*h).is_some_and(|r| monitor.contains_center_of(&r));
-    let front = Some(foreground)
-        .filter(|h| exists(*h) && is_visible(*h) && here(h) && !SHELL_CLASSES.contains(&class(*h).as_str()))
-        .or_else(|| apps.iter().copied().find(here));
-    front.is_some_and(|h| {
-        let captioned = styles(h).0 & WS_CAPTION.0 == WS_CAPTION.0;
-        // SAFETY: accepts any value.
-        let maximised = unsafe { IsZoomed(handle(h)) }.as_bool();
-        rect(h).is_some_and(|r| is_fullscreen(&r, monitor, maximised, captioned))
-    })
+/// Normal app windows, front to back, minimised ones included.
+pub fn apps() -> Vec<isize> {
+    seen().into_iter().filter(|w| w.app).map(|w| w.id).collect()
 }

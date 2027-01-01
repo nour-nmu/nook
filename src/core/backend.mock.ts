@@ -1,4 +1,5 @@
 import type { Backend, Events } from './backend';
+import { dayKey } from './time';
 import type { App, AudioSession, Clip, Download, Hit, Installed, Junk, Media, Panel, State } from './types';
 
 /** In-browser stand-in for the Rust host: used by the preview page and the end-to-end tests. */
@@ -55,6 +56,8 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
   const panel: Panel = { brightness: 0.7, warmth: 0, battery: 0.82, charging: false };
   let junk: Junk[] = [{ id: 'temp', name: 'Temporary files', bytes: 3.4e9 }, { id: 'thumbs', name: 'Thumbnail cache', bytes: 4.1e8 }, { id: 'bin', name: 'Recycle bin', bytes: 1.9e9 }];
   let installed: Installed[] = [{ id: 'a', name: 'Old Video Editor', publisher: 'Example Co', bytes: 4.2e9 }, { id: 'b', name: 'Paint Studio', publisher: 'Example Co', bytes: 9e8 }];
+  /** Own files last as long as the page. */
+  const media = new Map<string, string>();
   addEventListener('pointermove', (e) => emit('cursor', { x: e.clientX, y: e.clientY }));
 
   return {
@@ -84,7 +87,7 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
       const s = 2 + Math.floor((i * (durationMs / 1000 - 4)) / all.length);
       return `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]${l}`;
     }).join('\n'),
-    weatherGet: async (city) => (city ? { place: city, tempC: 12, code: 61 } : null),
+    weatherGet: async (city) => (city ? { place: city, tempC: 12, code: 61, days: [61, 3, 0, 80, 71].map((code, i) => ({ date: dayKey(new Date(Date.now() + i * 864e5)), code, minC: 6 - i, maxC: 13 - i })) } : null),
     docGet: async (name) => read(`nook-${name}`),
     async docPut(name, value) { write(`nook-${name}`, value); emit('doc', { name, value }); },
     clipsGet: async () => clips,
@@ -120,6 +123,10 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
     usageScan: async (path) => [['Videos', 1.1e11, true], ['Games', 9.4e10, true], ['Pictures', 3.1e10, true], ['old-backup.zip', 1.2e10, false]].map(([name, bytes, isFolder]) => ({ path: `${path}${name}\\`, name: String(name), bytes: Number(bytes), isFolder: Boolean(isFolder) })),
     installedGet: async () => installed,
     async uninstall(id) { installed = installed.filter((i) => i.id !== id); },
+    async mediaSave(bytes, ext) { const name = `${crypto.randomUUID()}.${ext}`; media.set(name, URL.createObjectURL(new Blob([bytes]))); return name; },
+    async mediaDelete(name) { URL.revokeObjectURL(media.get(name) ?? ''); media.delete(name); },
+    mediaUrl: (name) => media.get(name) ?? '',
+    statsGet: async () => ({ cpu: 0.18 + 0.1 * Math.sin(Date.now() / 4000), memory: 0.54, uptimeMs: performance.now() + 7.4e6 }),
     quit: async () => {},
     windowAction: async (a) => onWindow(a),
     on: (event, fn) => { ((listeners[event] ??= []) as (typeof fn)[]).push(fn); },

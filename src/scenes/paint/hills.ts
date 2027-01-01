@@ -53,8 +53,8 @@ export function violetDusk(s: Stage): void {
   glow(s, vx, vy, h * 0.7, '#ffb08a', 0.6, 'screen', 0.5);
   wisps(s, { y0: 0.05, y1: 0.7, lit: '#ff9dac', dark: '#4a2f84', alpha: 0.75, seed: 9, stretch: 5, scale: 3.4, cut: 0.06 });
   const bank = turrets(s, [[a * 0.84, 0.3, 0.15], [a * 0.98, 0.26, 0.17], [a * 0.72, 0.42, 0.12], [a * 0.61, 0.52, 0.09], [a * 0.9, 0.44, 0.15], [a * 0.79, 0.5, 0.12], [a * 1.0, 0.46, 0.15], [a * 0.53, 0.58, 0.055]], 0.655);
-  cumulus(s, bank, { colors: [[0, '#4b2f7c'], [0.3, '#6f3f94'], [0.5, '#a5579f'], [0.7, '#e884a6'], [0.88, '#ffb7a8'], [1, '#ffe0c4']], light: [-0.9, 0.05, 0.28], seed: 31, base: 0.66, sink: 0.12 });
-  mist(s, '#f08fac', 0.665, 0.035, 0.7, 77);
+  cumulus(s, bank, { colors: [[0, '#4b2f7c'], [0.3, '#6f3f94'], [0.5, '#a5579f'], [0.7, '#e884a6'], [0.88, '#ffb7a8'], [1, '#ffe0c4']], light: [-0.9, 0.05, 0.28], seed: 31, base: 0.66, sink: 0.05 });
+  mist(s, '#f08fac', 0.672, 0.026, 0.5, 77);
   // Crescent and its evening star.
   const mx = w * 0.235, my = h * 0.23, mr = h * 0.032;
   glow(s, mx, my, h * 0.2, '#ffd9e8', 0.4);

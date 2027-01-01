@@ -4,7 +4,7 @@ import * as focus from '../core/focus';
 import { nextLook, applyLook } from '../core/looks';
 import { artColor, lyric, position } from '../core/music';
 import { doc } from '../core/docs';
-import { call, cursor, media, messages, now, patch, state } from '../core/store';
+import { call, cursor, media, messages, now, patch, state, windows } from '../core/store';
 import { clockText, trackTime } from '../core/time';
 import type { AudioSession, Hit } from '../core/types';
 import { ClipList } from '../tools/Tools';
@@ -21,6 +21,9 @@ const TABS: { id: NotchTab; label: string; glow: string }[] = [
 const CALL_TAB: (typeof TABS)[number] = { id: 'phone', label: 'Call', glow: '#2f8f5a' };
 /** Slack around the notch before a leaving pointer closes it. */
 const MARGIN = 14;
+/** Where the live pill sits, and how long the mouse must rest on the top edge to open the notch over a window. */
+const PILL = { w: 320, h: 34 };
+const EDGE = { w: 160, h: 3 }, DWELL_MS = 450;
 
 function MusicTab() {
   const m = media.value;
@@ -126,6 +129,23 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
     return () => clearInterval(timer);
   }, [open]);
 
+  const { notchOver, notchOpens } = state.value.style;
+  const left = (innerWidth - PILL.w) / 2;
+  const over = notchOver !== 'full' && windows.value.some((w) => w.x < left + PILL.w && w.x + w.w > left && w.y < PILL.h && w.y + w.h > 0);
+  // Over a window the closed notch never takes the mouse, so what is under it stays clickable. Resting on the edge opens it.
+  const quiet = over && !open;
+  useEffect(() => {
+    if (!quiet || notchOver === 'hide') return;
+    let since = 0;
+    const timer = setInterval(() => {
+      const c = cursor.current;
+      const resting = c && c.y <= EDGE.h && Math.abs(c.x - innerWidth / 2) <= EDGE.w / 2;
+      since = resting ? since || Date.now() : 0;
+      if (since && Date.now() - since >= DWELL_MS) setOpen(true);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [quiet, notchOver]);
+
   useEffect(() => {
     if (!open || !body.current) return;
     const el = body.current;
@@ -139,7 +159,8 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
   const Body = BODY[tab];
   const latest = messages.value[0];
   const message = latest && now.value - latest.at < 6000 ? latest : null;
-  const pill = message ? <span><b>{message.title}</b> {message.text}</span>
+  const news = message || notice;
+  const pill = quiet && !news ? null : message ? <span><b>{message.title}</b> {message.text}</span>
     : notice ? <span>{notice}</span>
     : focus.isRunning(f) ? <><Icon name="timer" size={13} /><span>{clockText(focus.remaining(f, now.value))}</span></>
       : call.value ? <><i class="live-dot" /><span>{clockText(now.value - call.value.since)}</span></>
@@ -147,8 +168,8 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
         : null;
 
   return (
-    <div ref={ref} data-hit class={`notch ${open ? 'open' : pill ? 'live' : ''}`} style={{ '--glow': glow, height: open && height ? `${height}px` : undefined }}
-      onPointerEnter={() => setOpen(true)}>
+    <div ref={ref} data-hit={quiet ? undefined : true} class={`notch ${open ? 'open' : pill ? 'live' : quiet ? (notchOver === 'hide' ? 'gone' : 'slim') : ''}`} style={{ '--glow': glow, height: open && height ? `${height}px` : undefined }}
+      onPointerEnter={() => { if (!quiet && notchOpens === 'hover') setOpen(true); }} onClick={() => { if (!quiet) setOpen(true); }}>
       {open ? (
         <div ref={body} class="n-body">
           <nav>{(call.value ? [CALL_TAB, ...TABS] : TABS).map((t) => <button key={t.id} class={`ghost ${tab === t.id ? 'on' : ''}`} aria-label={t.label} title={t.label} onClick={() => setTab(t.id)}><Icon name={t.id} size={16} /></button>)}
