@@ -24,6 +24,8 @@ pub struct Settings {
     pub messages: bool,
     pub search: bool,
     pub turbo: bool,
+    /// Look for new versions by itself.
+    pub updates: bool,
     /// Unix ms until which the focus guard is on duty.
     pub guard_until: Option<i64>,
     pub guard_sites: Vec<String>,
@@ -55,6 +57,7 @@ impl Settings {
             clipboard: part("clipboard", true),
             messages: part("messages", false),
             search: part("search", true),
+            updates: part("updates", true),
             turbo: state.get("turbo").and_then(Value::as_bool).unwrap_or(false),
             guard_until: ends_at.filter(|_| guard_on).map(|t| t as i64),
             guard_sites: strings(guard.and_then(|g| g.get("sites"))),

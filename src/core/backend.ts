@@ -1,11 +1,11 @@
 import type {
   App, AudioSession, Call, Clip, DocName, Download, Drive, FileKind, Hit, Installed, Junk, MainTab, Media, MediaAction, Message, Panel,
-  PowerAction, Rect, SettingsPage, State, Stats, Usage, Weather,
+  PowerAction, Rect, SettingsPage, State, Stats, Update, Usage, Weather,
 } from './types';
 
 export interface Events {
   state: State; media: Media | null; apps: App[]; cursor: { x: number; y: number }; windows: Rect[]; tab: MainTab;
-  clips: Clip[]; downloads: Download[]; message: Message; call: Call | null; guard: { site: string }; 'shelf-drop': string[]; 'search-open': null; covered: boolean; doc: { name: DocName; value: unknown };
+  clips: Clip[]; downloads: Download[]; message: Message; call: Call | null; guard: { site: string }; 'shelf-drop': string[]; 'search-open': null; covered: boolean; doc: { name: DocName; value: unknown }; update: Update;
 }
 
 /** Everything the UI may ask of the host. See docs/ARCHITECTURE.md. */
@@ -54,6 +54,10 @@ export interface Backend {
   mediaDelete(name: string): Promise<void>;
   mediaUrl(name: string): string;
   statsGet(): Promise<Stats>;
+  updateGet(): Promise<Update>;
+  updateCheck(): Promise<void>;
+  /** Downloads and installs. Nook is closed and started again on the way. */
+  updateInstall(): Promise<void>;
   quit(): Promise<void>;
   windowAction(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
   on<K extends keyof Events>(event: K, fn: (payload: Events[K]) => void): void;

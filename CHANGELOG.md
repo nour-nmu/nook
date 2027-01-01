@@ -1,0 +1,19 @@
+# What's new
+
+Each version's points are shown in Nook when the update is offered, so write them for the people who use it.
+
+## 0.3.0
+
+- Nook now updates itself: it tells you about a new version, and one click installs it
+- Look for updates yourself in Settings, or switch the messages off
+
+## 0.2.0
+
+- The notch and cat no longer blink
+- The notch makes room for the window under it
+- Your own wallpaper and cursor, 12 widgets and 10 wallpapers
+- Start with Windows is the first switch in Settings
+
+## 0.1.0
+
+- The first version

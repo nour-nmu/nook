@@ -18,5 +18,6 @@ pub mod search;
 pub mod siteguard;
 pub mod state;
 pub mod stats;
+pub mod update;
 pub mod usage;
 pub mod ytdlp;

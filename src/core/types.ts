@@ -78,7 +78,7 @@ export interface State {
   parts: {
     wallpaper: boolean; widgets: boolean; dock: boolean; notch: boolean; cat: boolean;
     lyrics: boolean; replaceTaskbar: boolean; autostart: boolean;
-    clipboard: boolean; messages: boolean; search: boolean;
+    clipboard: boolean; messages: boolean; updates: boolean; search: boolean;
   };
   dockSize: 'small' | 'medium' | 'large';
   /** Executable or shortcut paths. */
@@ -91,6 +91,8 @@ export interface State {
   photos: string[];
   city: string;
   note: string;
+  /** The version whose message was put off, and until when. */
+  later: { version: string; until: number } | null;
   /** IANA time zones, at most 4. */
   zones: string[];
   focus: { minutes: number; endsAt: number | null; leftMs: number | null };
@@ -111,6 +113,13 @@ export interface AudioSession { id: string; name: string; icon: string | null; v
 /** One per executable. `path` is the identity used by appActivate and appLaunch. */
 export interface App { path: string; name: string; icon: string | null; running: boolean; active: boolean }
 export interface Weather { place: string; tempC: number; code: number; days: { date: string; code: number; minC: number; maxC: number }[] }
+/** What the host knows about a newer version. */
+export interface Update {
+  current: string; stage: 'idle' | 'checking' | 'available' | 'downloading' | 'installing';
+  version: string | null; notes: string; progress: number; error: string | null;
+  /** This start follows an update. */
+  updated: boolean;
+}
 export interface Stats { cpu: number; memory: number; uptimeMs: number }
 export type MediaAction = 'toggle' | 'next' | 'prev' | 'seek';
 export type MainTab = 'home' | 'space' | 'focus' | 'cat' | 'widgets' | 'looks' | 'tools' | 'boost' | 'settings';

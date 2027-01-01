@@ -366,3 +366,28 @@ test('starting with Windows is the first switch in Settings', async ({ page }) =
   await first.check();
   expect((await saved(page)).parts.autostart).toBe(true);
 });
+
+test('a new version is announced, can wait, and installs on a click', async ({ page }) => {
+  await page.goto('/?update');
+  const popup = page.getByRole('dialog', { name: 'New version' });
+  await expect(popup).toContainText('Nook 9.9.9 is here');
+  await expect(popup.getByRole('listitem')).toHaveText(['A surprise for your cat', 'Fewer bugs']);
+  await popup.getByRole('button', { name: 'Later' }).click();
+  await expect(popup).toHaveCount(0);
+  expect((await saved(page)).later.version).toBe('9.9.9');
+  await page.reload();
+  await expect(main(page).locator('.banner')).toContainText('Nook 9.9.9 is here');
+  await expect(popup).toHaveCount(0);
+  await main(page).locator('.banner').getByRole('button', { name: 'Update' }).click();
+  await expect(popup).toContainText('Downloading');
+  await expect(popup).toContainText('Nook comes back by itself');
+  await expect(popup.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('looking for updates by hand says when there is none', async ({ page }) => {
+  await go(page, 'Settings');
+  await page.getByRole('button', { name: 'Check now' }).click();
+  await expect(main(page).getByText('Looking…')).toBeVisible();
+  await expect(main(page).getByText('This is the newest version')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'New version' })).toHaveCount(0);
+});

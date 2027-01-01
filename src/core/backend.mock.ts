@@ -1,6 +1,6 @@
 import type { Backend, Events } from './backend';
 import { dayKey } from './time';
-import type { App, AudioSession, Clip, Download, Hit, Installed, Junk, Media, Panel, State } from './types';
+import type { App, AudioSession, Clip, Download, Hit, Installed, Junk, Media, Panel, State, Update } from './types';
 
 /** In-browser stand-in for the Rust host: used by the preview page and the end-to-end tests. */
 const KEY = 'nook-state';
@@ -56,6 +56,12 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
   const panel: Panel = { brightness: 0.7, warmth: 0, battery: 0.82, charging: false };
   let junk: Junk[] = [{ id: 'temp', name: 'Temporary files', bytes: 3.4e9 }, { id: 'thumbs', name: 'Thumbnail cache', bytes: 4.1e8 }, { id: 'bin', name: 'Recycle bin', bytes: 1.9e9 }];
   let installed: Installed[] = [{ id: 'a', name: 'Old Video Editor', publisher: 'Example Co', bytes: 4.2e9 }, { id: 'b', name: 'Paint Studio', publisher: 'Example Co', bytes: 9e8 }];
+  /** Open the preview with ?update to see one. */
+  const hasUpdate = new URLSearchParams(location.search).has('update');
+  const NEWER = { stage: 'available', version: '9.9.9', notes: '- A surprise for your cat\n- Fewer bugs' } as const;
+  let update: Update = { current: '0.0.0', stage: 'idle', version: null, notes: '', progress: 0, error: null, updated: false, ...(hasUpdate ? NEWER : {}) };
+  const setUpdate = (u: Partial<Update>) => { update = { ...update, ...u }; emit('update', update); };
+  const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
   /** Own files last as long as the page. */
   const media = new Map<string, string>();
   addEventListener('pointermove', (e) => emit('cursor', { x: e.clientX, y: e.clientY }));
@@ -127,6 +133,18 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
     async mediaDelete(name) { URL.revokeObjectURL(media.get(name) ?? ''); media.delete(name); },
     mediaUrl: (name) => media.get(name) ?? '',
     statsGet: async () => ({ cpu: 0.18 + 0.1 * Math.sin(Date.now() / 4000), memory: 0.54, uptimeMs: performance.now() + 7.4e6 }),
+    updateGet: async () => update,
+    async updateCheck() {
+      setUpdate({ stage: 'checking', error: null });
+      await wait(400);
+      setUpdate(hasUpdate ? NEWER : { stage: 'idle' });
+    },
+    async updateInstall() {
+      for (let i = 1; i <= 8; i++) { setUpdate({ stage: 'downloading', progress: i / 8 }); await wait(120); }
+      setUpdate({ stage: 'installing' });
+      await wait(600);
+      setUpdate({ ...NEWER, error: 'This is only the preview, so there is nothing to update.' });
+    },
     quit: async () => {},
     windowAction: async (a) => onWindow(a),
     on: (event, fn) => { ((listeners[event] ??= []) as (typeof fn)[]).push(fn); },

@@ -34,6 +34,9 @@ setting is kept, so drags do not break. The overlay hides while another app is f
 | `show_main` | `tab: MainTab` | shows + focuses `main`, emits `tab` to it |
 | `lyrics_get` | `artist, title, durationMs` | LRC text or null (lrclib.net) |
 | `weather_get` | `city` | `Weather \| null` (open-meteo.com) |
+| `update_get` | | `Update`: the running version, and the newer one if there is one |
+| `update_check` | | looks now; the answer arrives as `update` |
+| `update_install` | | downloads, verifies and runs the installer, which quits Nook, replaces it and starts it again |
 | `quit` | | restores the desktop and exits |
 
 ## Events (Rust to UI)
@@ -46,6 +49,7 @@ setting is kept, so drags do not break. The overlay hides while another app is f
 | `cursor` | `{x, y}` CSS px, at most 60 Hz, only when moved | overlay |
 | `windows` | `Rect[]` CSS px of visible normal top-level windows, front to back, on change | overlay |
 | `tab` | `MainTab` | main |
+| `update` | `Update` on change | all |
 
 ## State fields Rust reads
 
@@ -56,7 +60,10 @@ Everything else is opaque. Types are in `src/core/types.ts`.
 
 - Nothing permanent happens to the PC. The original wallpaper setting is never written. The taskbar and cursors are restored on
   quit, on panic, and at next start after a crash. `replaceTaskbar` and `autostart` default to off.
-- Only lrclib.net and open-meteo.com are contacted, only for lyrics and weather. No telemetry.
+- Only lrclib.net, open-meteo.com and github.com are contacted, only for lyrics, weather and updates. No telemetry.
+- An update must be newer, lie in the releases of this repository, and match the size and SHA-256 that GitHub's API gives for it.
+  This guards against damaged and swapped files, not against someone who can publish releases in the repository.
+  `NOOK_UPDATE_URL` replaces the address for the Windows test and only accepts `http://127.0.0.1:`.
 - A native failure is logged and degrades that one feature. It never panics across a command.
 
 ## Behaviour worth knowing

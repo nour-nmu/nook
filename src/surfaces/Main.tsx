@@ -10,6 +10,7 @@ import { BREEDS, WIDGETS, type CatMode, type MainTab, type State, type WidgetId 
 import { addTask, AddField, CAT_MODES, CatSprite, Chip, feedCat, FilePick, TaskList, Toggle } from '../ui/bits';
 import { AskDialog } from '../ui/Ask';
 import { Dots } from '../ui/Dots';
+import { UpdateBanner, UpdateRow } from '../ui/Update';
 import { Icon } from '../ui/Icon';
 import { Space } from '../space/Space';
 import { Boost } from '../tools/Boost';
@@ -161,7 +162,9 @@ function Settings() {
   return (
     <section class="narrow">
       <h1>Settings</h1>
-      <article class="card"><Startup /></article>
+      <article class="card"><Startup />
+        <Toggle label="Tell me about new versions" hint="Asks github.com a few times a day. Nothing is installed until you say so" on={parts.updates} onChange={(on) => setPart('updates', on)} />
+        <UpdateRow /></article>
       <h2>What you see</h2>
       <article class="card">{PARTS.filter(([k]) => k !== 'replaceTaskbar' || parts.dock).map(([k, label, hint]) => <Toggle key={k} label={label} hint={hint} on={parts[k]} onChange={(on) => setPart(k, on)} />)}
         {parts.dock && <Choice label="Dock size" value={dockSize} options={[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]} onPick={(d) => patch({ dockSize: d })} />}</article>
@@ -198,6 +201,7 @@ export function Main() {
       <div class="titlebar" data-tauri-drag-region>
         <button aria-label="Minimise" onClick={act('minimize')}><Icon name="min" size={14} /></button><button aria-label="Maximise" onClick={act('maximize')}><Icon name="max" size={12} /></button><button aria-label="Close" onClick={act('close')}><Icon name="close" size={14} /></button>
       </div>
+      <UpdateBanner />
       <main ref={scroller}>{!state.value.onboarded ? <Welcome /> : <View />}</main>
       {state.value.onboarded && <nav class="tabs">{(Object.keys(TABS) as MainTab[]).map((t) => <button key={t} class={tab.value === t ? 'on' : ''} aria-current={tab.value === t ? 'page' : undefined} onClick={() => { tab.value = t; }}>{TABS[t]}</button>)}</nav>}
     </div>
