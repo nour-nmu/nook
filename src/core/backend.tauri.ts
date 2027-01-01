@@ -48,6 +48,7 @@ export async function tauriBackend(): Promise<Backend> {
     mediaSave: (bytes, ext) => invoke('media_save', bytes, { headers: { ext } }),
     mediaDelete: (name) => invoke('media_delete', { name }),
     mediaUrl: (name) => convertFileSrc(`${mediaDir}\\${name}`),
+    deskGet: () => invoke('desk_get'),
     statsGet: () => invoke('stats_get'),
     updateGet: () => invoke('update_get'),
     updateCheck: () => invoke('update_check'),

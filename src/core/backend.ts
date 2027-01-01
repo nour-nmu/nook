@@ -5,7 +5,7 @@ import type {
 
 export interface Events {
   state: State; media: Media | null; apps: App[]; cursor: { x: number; y: number }; windows: Rect[]; tab: MainTab;
-  clips: Clip[]; downloads: Download[]; message: Message; call: Call | null; guard: { site: string }; 'shelf-drop': string[]; 'search-open': null; covered: boolean; doc: { name: DocName; value: unknown }; update: Update;
+  clips: Clip[]; downloads: Download[]; message: Message; call: Call | null; guard: { site: string }; 'shelf-drop': string[]; 'search-open': null; covered: boolean; doc: { name: DocName; value: unknown }; update: Update; desk: null;
 }
 
 /** Everything the UI may ask of the host. See docs/ARCHITECTURE.md. */
@@ -53,6 +53,8 @@ export interface Backend {
   mediaSave(bytes: ArrayBuffer, ext: string): Promise<string>;
   mediaDelete(name: string): Promise<void>;
   mediaUrl(name: string): string;
+  /** The user's own Windows wallpaper, as an image file. Empty while another program draws a live one. */
+  deskGet(): Promise<ArrayBuffer>;
   statsGet(): Promise<Stats>;
   updateGet(): Promise<Update>;
   updateCheck(): Promise<void>;

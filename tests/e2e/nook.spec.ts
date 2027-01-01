@@ -391,3 +391,65 @@ test('looking for updates by hand says when there is none', async ({ page }) => 
   await expect(main(page).getByText('This is the newest version')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'New version' })).toHaveCount(0);
 });
+
+test('the window stays where it is when a file dialog closes', async ({ page }) => {
+  for (const tab of ['Looks', 'Widgets']) {
+    await go(page, tab);
+    for (const input of await main(page).locator('input[type=file]').all()) {
+      const dialog = page.waitForEvent('filechooser');
+      await input.evaluate((e) => { e.parentElement!.scrollIntoView({ block: 'center' }); e.parentElement!.click(); });
+      await dialog;
+      // What the browser does after Cancel.
+      await input.evaluate((e: HTMLElement) => { e.blur(); e.focus(); });
+      expect(await main(page).evaluate((e) => e.scrollTop)).toBe(0);
+      await expect(main(page).locator('.tabs')).toBeInViewport();
+      await expect(input.locator('..')).toBeInViewport();
+    }
+  }
+});
+
+test('my own Windows wallpaper stays, and the widgets take its colours', async ({ page }) => {
+  const css = (name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
+  await go(page, 'Looks');
+  const [accent, glass] = [await css('--accent'), await css('--blurred')];
+  const mine = page.getByRole('button', { name: /^None/ });
+  await mine.click();
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.wallpaper')).toHaveCount(0);
+  await expect(page.locator('.widget').first()).toBeVisible();
+  await expect.poll(() => css('--accent')).not.toBe(accent);
+  await expect.poll(() => css('--blurred')).not.toBe(glass);
+  await page.locator('.look').nth(5).click();
+  expect((await saved(page)).parts.wallpaper).toBe(false);
+  await main(page).getByRole('button', { name: 'Teal Wood', exact: true }).click();
+  await expect(page.locator('.wallpaper .scene.ready')).toBeVisible();
+  expect(await saved(page)).toMatchObject({ scene: 'teal-wood', parts: { wallpaper: true } });
+});
+
+test('a new user can keep the Windows wallpaper at once', async ({ page }) => {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'Keep my own wallpaper' }).click();
+  await expect(main(page).locator('.tabs')).toBeVisible();
+  expect(await saved(page)).toMatchObject({ onboarded: true, parts: { wallpaper: false, widgets: true } });
+});
+
+test('over another program’s live wallpaper the widgets become see-through', async ({ page }) => {
+  await page.goto('/?live');
+  await go(page, 'Settings');
+  await page.getByRole('switch', { name: /^Nook’s wallpaper/ }).click();
+  await expect(page.locator('.wallpaper')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--blurred'))).toMatch(/^linear-gradient/);
+  await page.getByRole('switch', { name: /^Nook’s wallpaper/ }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--blurred'))).toMatch(/^url/);
+});
+
+test('the cat can be removed and brought back on its own page', async ({ page }) => {
+  await go(page, 'Cat');
+  const toggle = page.getByRole('switch', { name: /^Cat on my desktop/ });
+  await expect(page.locator('.overlay canvas').first()).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('.overlay canvas')).toHaveCount(0);
+  await toggle.click();
+  await expect(page.locator('.overlay canvas').first()).toBeVisible();
+});

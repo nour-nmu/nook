@@ -1,3 +1,4 @@
+import { FilePick } from '../ui/bits';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { bounds, hit, move, smoothPath, tidy, type Board, type Item, type Paper, type Tool } from '../core/board';
 import { cutOut, sharpen } from '../core/cutout';
@@ -277,7 +278,7 @@ export function BoardView({ board, onChange, onDelete }: { board: Board; onChang
         <input class="name" value={board.name} maxLength={40} aria-label="Board name" onChange={(e) => onChange({ ...board, name: e.currentTarget.value || 'Untitled' })} />
         {PAPERS.map((p) => <button key={p} class={`paper ${board.paper === p ? 'on' : ''}`} data-paper={p} aria-label={`${p} paper`} aria-pressed={board.paper === p} onClick={() => onChange({ ...board, paper: p })} />)}
         <button class="chip" onClick={() => { commit(tidy(board.items, canvas.current?.offsetWidth ?? 800)); setView({ x: 0, y: 0, k: 1 }); }}>Tidy up</button>
-        <label class="chip file">Add pictures<input type="file" accept="image/*" multiple onChange={(e) => { void addImages([...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} /></label>
+        <FilePick class="chip" accept="image/*" multiple onFiles={(f) => { void addImages(f); }}>Add pictures</FilePick>
         {onDelete && <button class="ghost" aria-label="Delete board" onClick={onDelete}><Icon name="trash" size={16} /></button>}
       </header>
       <canvas ref={canvas} class={`t-${tool}`} aria-label="Drawing area" onPointerDown={down} onDblClick={edit} onWheel={wheel} />

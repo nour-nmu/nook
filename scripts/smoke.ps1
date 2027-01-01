@@ -204,6 +204,50 @@ if ((Get-ItemProperty $run).Nook -notlike '*--autostart*') { throw 'The update l
 "Updated by itself: $($new.CommandLine)" | Tee-Object "$out/blinks.txt" -Append
 Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
 
+# Only widgets, on the wallpaper from Windows, which then changes while Nook runs.
+Add-Type '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint what, uint n, string path, uint flags);' -Name Desk -Namespace Native
+function Spot($name) { $i = New-Object Drawing.Bitmap "$out/$name.png"; $p = $i.GetPixel(300, 100); $i.Dispose(); $p }
+Stop-Process -Id $app.Id -Force; Start-Sleep 2
+$s = Get-Content $state -Raw | ConvertFrom-Json
+$s.parts.wallpaper = $false
+$s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+$app = Start-Process $exe.FullName -ArgumentList '--autostart' -PassThru; Start-Sleep 12
+Shot '4i-windows-wallpaper'
+$seen = Spot '4i-windows-wallpaper'
+if ($seen.B -le $seen.R) { throw "The Windows wallpaper is not shown, the pixel is $seen" }
+$green = New-Object Drawing.Bitmap 1600, 900; $g = [Drawing.Graphics]::FromImage($green); $g.Clear([Drawing.Color]::SeaGreen); $green.Save("$env:RUNNER_TEMP/green.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $g.Dispose(); $green.Dispose()
+[void][Native.Desk]::SystemParametersInfo(20, 0, "$env:RUNNER_TEMP\green.bmp", 3); Start-Sleep 8
+Shot '4j-windows-wallpaper-changed'
+$seen = Spot '4j-windows-wallpaper-changed'
+if ($seen.G -le $seen.R -or $seen.G -le $seen.B) { throw "The changed Windows wallpaper is not shown, the pixel is $seen" }
+# Another program's live wallpaper, placed where such programs put it. Nook has to leave it alone and let it shine through.
+@'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Name Under -Namespace Native -MemberDefinition @"
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+[DllImport("user32.dll")] public static extern IntPtr SetParent(IntPtr h, IntPtr p);
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+[DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
+"@
+$b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+$f = New-Object Windows.Forms.Form; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Bounds = $b; $f.BackColor = 'Purple'; $f.Opacity = 0.99; $f.ShowInTaskbar = $false
+$f.Add_Shown({
+  $desktop = [Native.Under]::FindWindow('Progman', $null)
+  $icons = [Native.Under]::FindWindowEx($desktop, [IntPtr]::Zero, 'SHELLDLL_DefView', $null)
+  [void][Native.Under]::SetWindowLong($f.Handle, -16, ([Native.Under]::GetWindowLong($f.Handle, -16) -band 0x7FFFFFFF) -bor 0x40000000)
+  [void][Native.Under]::SetParent($f.Handle, $desktop)
+  [void][Native.Under]::SetWindowPos($f.Handle, $icons, 0, 0, $b.Width, $b.Height, 0x70)
+})
+[Windows.Forms.Application]::Run($f)
+'@ | Set-Content "$out/live.ps1"
+$live = Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', "$out/live.ps1" -PassThru; Start-Sleep 12
+Shot '4k-live-wallpaper'
+$seen = Spot '4k-live-wallpaper'
+if ($seen.R -le $seen.G -or $seen.B -le $seen.G) { throw "The live wallpaper of another program is not shown, the pixel is $seen" }
+Stop-Process -Id $live.Id -ErrorAction SilentlyContinue; Start-Sleep 4
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {

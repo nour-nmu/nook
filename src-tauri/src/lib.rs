@@ -60,6 +60,7 @@ pub fn run() {
             commands::lyrics_get,
             commands::weather_get,
             commands::stats_get,
+            commands::desk_get,
             commands::quit,
             docs::doc_get,
             docs::doc_put,

@@ -2,6 +2,7 @@
 pub mod apps;
 pub mod audio;
 pub mod autostart;
+pub mod backdrop;
 pub mod com;
 pub mod cursor;
 pub mod desktop;
