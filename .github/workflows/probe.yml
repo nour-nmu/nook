@@ -16,6 +16,7 @@ jobs:
           function Look($name) {
             $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
             $i.Save("$PWD/out/$name.png")
+            $t = [Drawing.Bitmap]::new($i, 640, [int](640 * $b.Height / $b.Width)); $m = [IO.MemoryStream]::new(); $t.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg); "PIC $name " + [Convert]::ToBase64String($m.ToArray())
             "LOOK $name " + ((@(300,100), @(40,40), @(900,60), @(500,750), @(300,650) | ForEach-Object { $p = $i.GetPixel($_[0], $_[1]); "$($_ -join ','):$($p.R)/$($p.G)/$($p.B)" }) -join '  ')
           }
           winget install --id rocksdanister.LivelyWallpaper --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 4 | ForEach-Object { "WINGET $_" }
@@ -31,6 +32,9 @@ jobs:
           $tool = if ($cu) { $cu.FullName } else { $lively.FullName }
           Start-Process $tool -ArgumentList 'setwp', '--file', "`"$PWD\wall`""; Start-Sleep 15
           (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; Look '2-lively-wallpaper'
+          Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper", "$env:LOCALAPPDATA/Packages/*ively*" -Recurse -ErrorAction SilentlyContinue | Where-Object Extension -In '.txt', '.log', '.json' | Select-Object -First 40 | ForEach-Object { "FILE $($_.FullName)" }
+          Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper" -Recurse -Include *.txt, *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -Last 40 | ForEach-Object { "LLOG $_" } }
+          & $tool --help 2>&1 | ForEach-Object { "HELP $_" }
           Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
           $nook = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
           $state = "$env:APPDATA/app.nook.desktop/state.json"
