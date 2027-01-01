@@ -54,6 +54,7 @@ class Live : NativeWindow {
     var size = new P { x = b.Width, y = b.Height }; var zero = new P(); var blend = new Blend { alpha = 255, format = 1 };
     bool ok = UpdateLayeredWindow(h, IntPtr.Zero, IntPtr.Zero, ref size, dc, ref zero, 0, ref blend, 2); return ok + " " + Marshal.GetLastWin32Error();
   }
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
   static void Main(string[] args) {
     string how = args[1];
     IntPtr desktop = FindWindow("Progman", null), done;
@@ -73,6 +74,13 @@ class Live : NativeWindow {
     SetWindowPos(h, how == "worker" ? IntPtr.Zero : icons, 0, 0, b.Width, b.Height, 0x70);
     string note = how == "ulw" ? Ulw(h, b) : "";
     if (how == "timer" || how == "noclip") { var t = new Timer { Interval = 100 }; t.Tick += delegate { IntPtr d = GetDC(h); using (var g = Graphics.FromHdc(d)) g.Clear(Color.Purple); File.WriteAllText("paint.txt", "paints own pixel " + GetPixel(d, 300, 100).ToString("X")); ReleaseDC(h, d); }; t.Start(); }
+    if (how == "hideicons") ShowWindow(icons, 0);
+    if (how == "top") SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x13);
+    if (how == "redrawall") RedrawWindow(desktop, IntPtr.Zero, IntPtr.Zero, 0x185);
+    if (how == "workerlast") { SetWindowPos(worker, (IntPtr)1, 0, 0, 0, 0, 0x13); RedrawWindow(worker, IntPtr.Zero, IntPtr.Zero, 0x185); }
+    if (how == "hideworker") ShowWindow(worker, 0);
+    if (how == "showagain") ShowWindow(icons, 5);
+    note += " progman ex " + GetWindowLongPtr(desktop, -20).ToInt64().ToString("X") + " style " + GetWindowLongPtr(desktop, -16).ToInt64().ToString("X");
     R4 at; GetWindowRect(h, out at); note += " rect " + at.l + "," + at.t + "," + at.r + "," + at.b + " screen " + b;
     if (how == "redraw") RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x105);
     File.WriteAllText(args[0], string.Format("icons {0}, on the desktop: {1}, layered: {2}, visible: {3}, extended style {4:X}",
