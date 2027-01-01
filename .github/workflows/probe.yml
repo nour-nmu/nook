@@ -1,22 +1,50 @@
 name: probe
 on: push
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
   live:
     runs-on: windows-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Nook-Setup, run-id: 53173602819, github-token: '${{ github.token }}', path: setup }
       - shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /win32manifest:live.manifest /out:live.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll live.cs
-          function Pixels { $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); foreach ($p in @(@(300,100), @(700,300), @(40,40), @(500,750), @(900,600), @(150,650))) { "$($p -join ','): $($i.GetPixel($p[0], $p[1]))" } }
-          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
-          'before'; Pixels
-          foreach ($how in 'normal', 'redrawall', 'workerlast', 'top', 'hideworker', 'hideicons', 'showagain') {
-            Remove-Item paint.txt -ErrorAction SilentlyContinue
-            $p = Start-Process ./live.exe -ArgumentList live.txt, $how -PassThru; Start-Sleep 4
-            "HOW $how"; Get-Content live.txt; Get-Content paint.txt -ErrorAction SilentlyContinue; (Pixels)[0, 2, 4]
-            Stop-Process -Id $p.Id; Start-Sleep 1
+          New-Item -ItemType Directory out | Out-Null
+          function Look($name) {
+            $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+            $i.Save("$PWD/out/$name.png")
+            "LOOK $name " + ((@(300,100), @(40,40), @(900,60), @(500,750), @(300,650) | ForEach-Object { $p = $i.GetPixel($_[0], $_[1]); "$($_ -join ','):$($p.R)/$($p.G)/$($p.B)" }) -join '  ')
           }
+          winget install --id rocksdanister.LivelyWallpaper --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 4 | ForEach-Object { "WINGET $_" }
+          $lively = Get-ChildItem "$env:LOCALAPPDATA/Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter 'Lively.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          "LIVELY $($lively.FullName) $($lively.VersionInfo.ProductVersion)"
+          Get-ChildItem $lively.DirectoryName -Recurse -Filter 'Livelycu*.exe' | ForEach-Object { "LIVELY $($_.FullName)" }
+          New-Item -ItemType Directory wall | Out-Null
+          '<body style="margin:0;background:purple"><div style="width:90px;height:90px;background:yellow;animation:m 4s infinite alternate linear"></div><style>@keyframes m{to{margin-left:60vw}}</style>' | Set-Content wall/index.html
+          '{"AppVersion":"2.0.0.0","Title":"Purple","Type":1,"FileName":"index.html","Arguments":"","IsAbsolutePath":false}' | Set-Content wall/LivelyInfo.json
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; Look '0-before'
+          Start-Process $lively.FullName; Start-Sleep 25; Look '1-lively-started'
+          $cu = Get-ChildItem $lively.DirectoryName -Recurse -Filter 'Livelycu.exe' | Select-Object -First 1
+          $tool = if ($cu) { $cu.FullName } else { $lively.FullName }
+          Start-Process $tool -ArgumentList 'setwp', '--file', "`"$PWD\wall`""; Start-Sleep 15
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; Look '2-lively-wallpaper'
+          Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
+          $nook = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
+          $state = "$env:APPDATA/app.nook.desktop/state.json"
+          $a = Start-Process $nook.FullName -PassThru; Start-Sleep 15; Look '3-nook-first-run'
+          Stop-Process -Id $a.Id -Force; Start-Sleep 2
+          if (Test-Path $state) { 'STATE kept' } else { 'STATE none yet'; Get-ChildItem "$env:APPDATA/app.nook.desktop" | ForEach-Object { "STATE $($_.Name)" } }
+          $s = if (Test-Path $state) { Get-Content $state -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
+          if (-not $s.parts) { $s.parts = @{} }; $s.parts.wallpaper = $false
+          $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+          Start-Process $nook.FullName -ArgumentList '--autostart'; Start-Sleep 14; Look '4-nook-over-lively'
+          Start-Sleep 5; Look '5-nook-over-lively-later'
+          Get-Content "$env:APPDATA/app.nook.desktop/nook.log" -ErrorAction SilentlyContinue | ForEach-Object { "LOG $_" }
+          Get-Process | Where-Object Name -Match 'lively|nook' | ForEach-Object { "RUNS $($_.Name)" }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: probe, path: out }
