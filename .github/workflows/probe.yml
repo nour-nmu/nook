@@ -11,7 +11,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /win32manifest:live.manifest /out:live.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll live.cs
-          function Pixels { $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); foreach ($p in @(@(300,100), @(700,300), @(40,40), @(500,750))) { "$($p -join ','): $($i.GetPixel($p[0], $p[1]))" } }
+          function Pixels { $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); foreach ($p in @(@(300,100), @(700,300), @(40,40), @(500,750), @(900,600), @(150,650))) { "$($p -join ','): $($i.GetPixel($p[0], $p[1]))" } }
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
           'before'; Pixels
           $p = Start-Process ./live.exe -ArgumentList live.txt -PassThru; Start-Sleep 6
           Get-Content live.txt; 'with it'; Pixels
