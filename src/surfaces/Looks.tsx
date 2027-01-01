@@ -45,8 +45,8 @@ function useTry(): [error: string, busy: boolean, run: (job: Promise<void>) => v
   }];
 }
 
-/** Nook draws no wallpaper, so the one from Windows shows. */
-export const keepWindows = () => patch({ parts: { ...state.value.parts, wallpaper: false } });
+/** Nook draws no wallpaper, so the one from Windows or another program shows. */
+export const noWallpaper = () => patch({ parts: { ...state.value.parts, wallpaper: false } });
 
 function WallpaperCard() {
   const s = state.value, nooks = s.parts.wallpaper;
@@ -55,7 +55,7 @@ function WallpaperCard() {
   return (
     <article class="card"><h2>Wallpaper</h2>
       <div class="scenes">
-        <button class={`windows ${nooks ? '' : 'on'}`} aria-pressed={!nooks} onClick={keepWindows}>{desk.value && <img class="thumb" src={desk.value.thumb} alt="" draggable={false} />}<span>My Windows wallpaper</span></button>
+        <button class={`windows ${nooks ? '' : 'on'}`} aria-pressed={!nooks} onClick={noWallpaper}>{desk.value?.thumb && <img class="thumb" src={desk.value.thumb} alt="" draggable={false} />}<span>None<small>Keep mine or another app’s</small></span></button>
         {s.own.length < MAX_OWN && <FilePick class="tile" accept={WALLPAPER_TYPES} onFiles={([f]) => run(addWallpaper(f))}><Icon name="plus" />{busy ? 'Adding…' : 'Use my own'}<small>Picture or video</small></FilePick>}
         {s.own.map((o) => (
           <div key={o.id} class="own"><button class={is(o.id) ? 'on' : ''} aria-pressed={is(o.id)} title={o.name} aria-label={`My wallpaper ${o.name}`} onClick={() => useScene(o.id)}><Thumb scene={o.id} /></button>
@@ -63,7 +63,7 @@ function WallpaperCard() {
         {SCENES.map((id) => <button key={id} class={is(id) ? 'on' : ''} aria-pressed={is(id)} title={SCENE_INFO[id].name} aria-label={SCENE_INFO[id].name} onClick={() => useScene(id)}><Thumb scene={id} /></button>)}
       </div>
       {error && <p class="error" role="alert">{error}</p>}
-      {!nooks ? <p>Nook leaves the picture from your Windows settings alone. Your widgets take their colours from it, and a look only changes the widgets and the cat.</p> : <div class="mix">
+      {!nooks ? <p>Nook draws no wallpaper. You see the one from your Windows settings, or from another app that makes live wallpapers. A look then only changes the widgets and the cat.</p> : <div class="mix">
         <b>Weather</b><div class="row">{EFFECTS.map((e) => <Chip key={e} on={s.effect === e} onClick={() => custom({ effect: e })}>{title(e)}</Chip>)}</div>
         <b>Darken</b><Slider label="Darken the wallpaper" max={70} value={Math.round(s.style.dim * 100)} unit="%" onInput={(v) => style({ dim: v / 100 })} />
         <b>Blur</b><Slider label="Blur the wallpaper" max={30} value={s.style.blur} unit=" px" onInput={(blur) => style({ blur })} />

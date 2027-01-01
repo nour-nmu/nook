@@ -412,7 +412,7 @@ test('my own Windows wallpaper stays, and the widgets take its colours', async (
   const css = (name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
   await go(page, 'Looks');
   const [accent, glass] = [await css('--accent'), await css('--blurred')];
-  const mine = page.getByRole('button', { name: 'My Windows wallpaper' });
+  const mine = page.getByRole('button', { name: /^None/ });
   await mine.click();
   await expect(mine).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.wallpaper')).toHaveCount(0);
@@ -429,7 +429,27 @@ test('my own Windows wallpaper stays, and the widgets take its colours', async (
 test('a new user can keep the Windows wallpaper at once', async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.getByRole('button', { name: 'Keep my own Windows wallpaper' }).click();
+  await page.getByRole('button', { name: 'Keep my own wallpaper' }).click();
   await expect(main(page).locator('.tabs')).toBeVisible();
   expect(await saved(page)).toMatchObject({ onboarded: true, parts: { wallpaper: false, widgets: true } });
+});
+
+test('over another program’s live wallpaper the widgets become see-through', async ({ page }) => {
+  await page.goto('/?live');
+  await go(page, 'Settings');
+  await page.getByRole('switch', { name: /^Nook’s wallpaper/ }).click();
+  await expect(page.locator('.wallpaper')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--blurred'))).toMatch(/^linear-gradient/);
+  await page.getByRole('switch', { name: /^Nook’s wallpaper/ }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--blurred'))).toMatch(/^url/);
+});
+
+test('the cat can be removed and brought back on its own page', async ({ page }) => {
+  await go(page, 'Cat');
+  const toggle = page.getByRole('switch', { name: /^Cat on my desktop/ });
+  await expect(page.locator('.overlay canvas').first()).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('.overlay canvas')).toHaveCount(0);
+  await toggle.click();
+  await expect(page.locator('.overlay canvas').first()).toBeVisible();
 });

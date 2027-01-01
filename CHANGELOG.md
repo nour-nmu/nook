@@ -4,7 +4,8 @@ Each version's points are shown in Nook when the update is offered, so write the
 
 ## 0.4.0
 
-- Keep your own Windows wallpaper: pick "My Windows wallpaper" in Looks, and your widgets take its colours
+- Switch Nook's wallpaper off: pick "None" in Looks to keep the one from Windows or from your live wallpaper app
+- Remove the cat with a switch on its own page
 - Nook no longer turns into an empty, blurry window after you choose a file or press Cancel
 
 ## 0.3.0

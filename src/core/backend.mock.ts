@@ -142,7 +142,8 @@ export function mockBackend(onWindow: (action: 'show' | 'minimize' | 'maximize' 
     async mediaSave(bytes, ext) { const name = `${crypto.randomUUID()}.${ext}`; media.set(name, URL.createObjectURL(new Blob([bytes]))); return name; },
     async mediaDelete(name) { URL.revokeObjectURL(media.get(name) ?? ''); media.delete(name); },
     mediaUrl: (name) => media.get(name) ?? '',
-    deskGet: () => windowsWallpaper(),
+    /** Open the preview with ?live to have another live wallpaper program. */
+    deskGet: async () => (new URLSearchParams(location.search).has('live') ? new ArrayBuffer(0) : windowsWallpaper()),
     statsGet: async () => ({ cpu: 0.18 + 0.1 * Math.sin(Date.now() / 4000), memory: 0.54, uptimeMs: performance.now() + 7.4e6 }),
     updateGet: async () => update,
     async updateCheck() {

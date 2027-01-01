@@ -53,7 +53,7 @@ export interface Backend {
   mediaSave(bytes: ArrayBuffer, ext: string): Promise<string>;
   mediaDelete(name: string): Promise<void>;
   mediaUrl(name: string): string;
-  /** The user's own Windows wallpaper, as an image file. */
+  /** The user's own Windows wallpaper, as an image file. Empty while another program draws a live one. */
   deskGet(): Promise<ArrayBuffer>;
   statsGet(): Promise<Stats>;
   updateGet(): Promise<Update>;

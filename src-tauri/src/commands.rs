@@ -132,7 +132,7 @@ pub async fn stats_get(app: AppHandle) -> Reply<Stats> {
     run(app, |_, nook| system::stats(&mut lock(&nook.tools.cpu)).map_err(|e| e.to_string())).await?
 }
 
-/// The picture Windows itself shows behind the icons, as the bytes of an image file.
+/// The picture Windows itself shows behind the icons, as the bytes of an image file. Empty for a live wallpaper.
 #[tauri::command]
 pub async fn desk_get(app: AppHandle) -> Reply<Response> {
     run(app, |_, nook| backdrop::current(&nook.tools.roaming()).bytes().map(Response::new)).await?

@@ -41,6 +41,9 @@ async function blurred(picture: string | null, key: SceneKey): Promise<string> {
   return `url(${c.toDataURL('image/jpeg', 0.85)})`;
 }
 
+/** Over a live wallpaper the glass lets it through, dark enough to read on. */
+const CLEAR = 'linear-gradient(rgb(12 14 20 / .55), rgb(12 14 20 / .55))';
+
 export function startTheme(): void {
   const root = document.documentElement;
   const set = (name: string, value: string) => { if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value); };
@@ -54,10 +57,12 @@ export function startTheme(): void {
     set('--font', FONT[s.style.font]);
     set('--radius', `${s.style.radius}px`);
     set('--opacity', String(s.style.opacity));
+    const live = !s.parts.wallpaper && desk.value?.thumb === '';
     const picture = (!s.parts.wallpaper && desk.value?.thumb) || ownScene(s.scene)?.thumb || null;
-    const mine = picture ?? s.scene;
+    const mine = live ? CLEAR : picture ?? s.scene;
     if (mine === shown) return;
     shown = mine;
+    if (live) return set('--blurred', CLEAR);
     blurred(picture, s.scene).then((url) => { if (shown === mine) set('--blurred', url); }, console.warn);
   });
 }

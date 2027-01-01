@@ -27,7 +27,7 @@ export function Preview() {
   }, [mode.value]);
   return (
     <>
-      {parts.wallpaper ? <Wallpaper /> : <div class="layer plain" style={{ backgroundImage: desk.value && `url(${desk.value.thumb})` }} />}
+      {parts.wallpaper ? <Wallpaper /> : <div class="layer plain" style={{ backgroundImage: desk.value?.thumb && `url(${desk.value.thumb})` }} />}
       {parts.widgets && <Desktop />}
       {mode.value !== 'hidden' && <div ref={app} class={`preview-window ${mode.value}`}><Main /></div>}
       <Overlay />
