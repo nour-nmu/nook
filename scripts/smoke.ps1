@@ -252,8 +252,10 @@ Add-Type -Name Under -Namespace Native -MemberDefinition @"
 $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 # It is a child window before anyone sees it, like those of real programs. Otherwise it would count as a full-screen app.
 $f = New-Object Windows.Forms.Form; $f.TopLevel = $false; $f.FormBorderStyle = 'None'; $f.Bounds = $b; $f.BackColor = 'Purple'
-$desktop = [Native.Under]::FindWindow('Progman', $null)
-$icons = [Native.Under]::FindWindowEx($desktop, [IntPtr]::Zero, 'SHELLDLL_DefView', $null)
+# PowerShell would pass $null as an empty title, which no window has.
+$any = [NullString]::Value
+$desktop = [Native.Under]::FindWindow('Progman', $any)
+$icons = [Native.Under]::FindWindowEx($desktop, [IntPtr]::Zero, 'SHELLDLL_DefView', $any)
 [void][Native.Under]::SetWindowLong($f.Handle, -20, [Native.Under]::GetWindowLong($f.Handle, -20) -bor 0x80000)
 [void][Native.Under]::SetLayeredWindowAttributes($f.Handle, 0, 255, 2)
 [void][Native.Under]::SetParent($f.Handle, $desktop)
@@ -265,7 +267,8 @@ $live = Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-WindowStyle', '
 Shot '4k-live-wallpaper'
 $seen = Spot '4k-live-wallpaper'
 if ($seen.R -le $seen.G -or $seen.B -le $seen.G) { throw "The live wallpaper of another program is not shown, the pixel is $seen" }
-Get-Content "$out/live.txt"
+$placed = Get-Content "$out/live.txt"; $placed
+if ($placed -like 'icons 0*' -or $placed -notlike '*True') { throw 'The stand-in for a live wallpaper is not on the desktop, so this proves nothing' }
 # Everything that belongs on top of it still is: the icons on the left, the widgets on the right and the taskbar below.
 $shot = [Drawing.Bitmap]::new("$((Resolve-Path $out).Path)/4k-live-wallpaper.png")
 foreach ($area in @(@('icons', 10, 10, 60, 60), @('widgets', ($shot.Width - 250), 30, 200, 90), @('taskbar', 200, ($shot.Height - 40), 300, 30))) {
