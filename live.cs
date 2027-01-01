@@ -18,15 +18,30 @@ class Live : NativeWindow {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
 
+  static int erased, painted;
   protected override void WndProc(ref Message m) {
+    if (m.Msg == 0xF) File.WriteAllText("paint.txt", "paints " + ++painted + " erases " + erased); if (m.Msg == 0x14) erased++;
     if (m.Msg != 0x14) { base.WndProc(ref m); return; } // WM_ERASEBKGND
     using (var g = Graphics.FromHdc(m.WParam)) g.Clear(Color.Purple);
     m.Result = (IntPtr)1;
   }
 
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint w);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr r, IntPtr g, uint f);
+  static string Stack(IntPtr parent, string pad) {
+    var all = "";
+    for (IntPtr c = GetWindow(parent, 5); c != IntPtr.Zero; c = GetWindow(c, 2)) {
+      var n = new System.Text.StringBuilder(99); GetClassName(c, n, 99);
+      all += string.Format("\nSTACK {0}{1} {2} style {3:X} ex {4:X} visible {5}", pad, c, n, GetWindowLongPtr(c, -16).ToInt64(), GetWindowLongPtr(c, -20).ToInt64(), IsWindowVisible(c));
+      if (pad == "") all += Stack(c, "  ");
+    }
+    return all;
+  }
   static void Main(string[] args) {
+    string how = args[1];
     IntPtr desktop = FindWindow("Progman", null), done;
-    SendMessageTimeout(desktop, 0x052C, (IntPtr)0xD, (IntPtr)1, 2, 1000, out done); // makes the layer behind the icons
+    if (how != "nomessage") SendMessageTimeout(desktop, 0x052C, (IntPtr)0xD, (IntPtr)1, 2, 1000, out done); // makes the layer behind the icons
     IntPtr icons = FindWindowEx(desktop, IntPtr.Zero, "SHELLDLL_DefView", null);
     var b = Screen.PrimaryScreen.Bounds;
     var live = new Live();
@@ -35,10 +50,14 @@ class Live : NativeWindow {
     SetWindowLongPtr(h, -16, (IntPtr)0x46000000);  // a child that clips
     SetWindowLongPtr(h, -20, (IntPtr)0x08080020);  // layered, click-through, never active
     bool layered = SetLayeredWindowAttributes(h, 0, 255, 2);
-    SetParent(h, desktop);
-    SetWindowPos(h, icons, 0, 0, b.Width, b.Height, 0x70);
+    IntPtr worker = FindWindowEx(desktop, IntPtr.Zero, "WorkerW", null);
+    SetParent(h, how == "worker" ? worker : desktop);
+    if (how == "after") { SetWindowLongPtr(h, -20, (IntPtr)0x08080020); layered = SetLayeredWindowAttributes(h, 0, 255, 2); }
+    if (how == "plain") SetWindowLongPtr(h, -20, (IntPtr)0x08000020);
+    SetWindowPos(h, how == "worker" ? IntPtr.Zero : icons, 0, 0, b.Width, b.Height, 0x70);
+    if (how == "redraw") RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x105);
     File.WriteAllText(args[0], string.Format("icons {0}, on the desktop: {1}, layered: {2}, visible: {3}, extended style {4:X}",
-      icons, icons != IntPtr.Zero && GetParent(h) == desktop, layered, IsWindowVisible(h), GetWindowLongPtr(h, -20).ToInt64()));
+      icons, icons != IntPtr.Zero && GetParent(h) == desktop, layered, IsWindowVisible(h), GetWindowLongPtr(h, -20).ToInt64()) + Stack(desktop, ""));
     Application.Run();
   }
 }
