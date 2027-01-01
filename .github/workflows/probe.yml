@@ -53,10 +53,13 @@ jobs:
           $mine = "$env:LOCALAPPDATA\Lively Wallpaper\Library\wallpapers\purple"; Copy-Item wall $mine -Recurse
           $logs = { Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper/Logs" -Recurse -File | ForEach-Object { Get-Content $_ } | Where-Object { $_ -notmatch 'Loaded wallpaper' } | Select-Object -Skip $script:seen | ForEach-Object { $script:seen++; "LLOG $_" } }
           $script:seen = 0; & $logs | Out-Null
-          $n = 0
-          foreach ($how in @(@('setwp', '--file', $mine))) {
-            $n++; Start-Sleep 5; "LIVELY try $n"; $q = Start-Process $lively.FullName -ArgumentList ($how | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru; Start-Sleep 35; "LIVELY second copy ended: $($q.HasExited)"; & $logs; Look "2-try-$n"
+          function Pixel { $i = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(300, 100, 0, 0, $i.Size); $i.GetPixel(0, 0) }
+          foreach ($n in 1..5) {
+            Start-Process $lively.FullName -ArgumentList 'setwp', '--file', "`"$mine\index.html`""
+            foreach ($t in 1..8) { Start-Sleep 4; $c = Pixel; if ($c.R -eq 128 -and $c.G -eq 0) { break } }
+            "LIVELY try $n shows $c"; if ($c.R -eq 128 -and $c.G -eq 0) { break }
           }
+          & $logs; Look '2-lively'; Order 'lively'
           Get-Content "$env:LOCALAPPDATA/Lively Wallpaper/WallpaperLayout.json" | ForEach-Object { "LLOG layout $_" }
           Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
           $nook = Get-ChildItem "$env:LOCALAPPDATA/Nook/*.exe" | Where-Object Name -NotLike 'uninstall*' | Select-Object -First 1
@@ -67,7 +70,7 @@ jobs:
           $s = if (Test-Path $state) { Get-Content $state -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
           if (-not $s.parts) { $s.parts = @{} }; $s.parts.wallpaper = $false
           $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
-          Start-Process $nook.FullName -ArgumentList '--autostart'; Start-Sleep 15; Look '4-over-lively'; Order 'over'
+          Start-Process $nook.FullName -ArgumentList '--autostart'; Start-Sleep 15; Look '4-over-lively'; Order 'over'; Get-Process -Name nook, Lively*, msedgewebview2 | ForEach-Object { "STATE $($_.Name) cpu $([int]$_.TotalProcessorTime.TotalSeconds)" }
           Start-Sleep 15; Look '5-later'
           (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 4; Look '6-minimised'; Order 'minimised'
           (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 4; Look '7-show-desktop'; Order 'showdesktop'
