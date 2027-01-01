@@ -504,3 +504,19 @@ test('over a game there is only the notch, which opens by its shortcut and never
   await page.keyboard.press('Control+Alt+KeyN');
   await expect(page.locator('.notch.open')).toHaveCount(0);
 });
+
+test('a chosen wallpaper is painted before the thumbnails that wait', async ({ page }) => {
+  await page.evaluate(() => {
+    const order: string[] = [];
+    Object.assign(window, { order });
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, job: { key: string }) { order.push(job.key); send.call(this, job); } as typeof send;
+  });
+  await go(page, 'Looks');
+  await main(page).getByRole('button', { name: 'Teal Wood', exact: true }).click();
+  await expect(page.locator('.wallpaper .scene.ready')).toHaveCount(1);
+  const order = await page.evaluate(() => (window as unknown as { order: string[] }).order);
+  const at = order.findIndex((key) => key.startsWith('teal-wood/') && !key.endsWith('/320x180'));
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(order.length).toBeGreaterThan(at + 1);
+});

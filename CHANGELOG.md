@@ -8,6 +8,7 @@ Each version's points are shown in Nook when the update is offered, so write the
 - Discord calls show your voice channel, with Mute, Deafen and Leave
 - Accept or decline Discord and WhatsApp calls in the notch, above everything
 - The notch works over games and full-screen apps, also with Ctrl + Alt + N
+- A wallpaper you choose appears without waiting for the small pictures
 - Uses less memory and processor time
 
 ## 0.4.0
