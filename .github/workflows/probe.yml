@@ -13,6 +13,26 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           New-Item -ItemType Directory out | Out-Null
+          Add-Type -TypeDefinition @"
+          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+          public static class Z {
+            delegate bool P(IntPtr h, IntPtr l);
+            [StructLayout(LayoutKind.Sequential)] struct R { public int l, t, r, b; }
+            [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
+            [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint w);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+            [DllImport("user32.dll")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+            [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+            [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+            static string D(IntPtr h, string pad) { uint p; R r; int c; GetWindowThreadProcessId(h, out p); GetWindowRect(h, out r); DwmGetWindowAttribute(h, 14, out c, 4); var n = new StringBuilder(99); GetClassName(h, n, 99); string who = ""; try { who = System.Diagnostics.Process.GetProcessById((int)p).ProcessName; } catch {} 
+              return string.Format("{0}{1} {2} [{3}] {4},{5},{6},{7} ex {8:X} cloaked {9}{10}", pad, h, n, who, r.l, r.t, r.r, r.b, GetWindowLongPtr(h, -20).ToInt64(), c, h == GetForegroundWindow() ? " FOREGROUND" : ""); }
+            public static string[] All() { var a = new List<string>(); EnumWindows((h, l) => { if (IsWindowVisible(h)) { a.Add(D(h, "")); for (IntPtr c = GetWindow(h, 5); c != IntPtr.Zero && a[a.Count-1].Contains("Progman") | a[a.Count-1].StartsWith("  "); c = GetWindow(c, 2)) a.Add(D(c, "  ")); } return true; }, IntPtr.Zero); return a.ToArray(); }
+          }
+          "@
+          function Order($name) { [Z]::All() | ForEach-Object { "STACK $name | $_" } }
           function Look($name) {
             $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
             $i.Save("$PWD/out/$name.png")
@@ -34,8 +54,8 @@ jobs:
           $logs = { Get-ChildItem "$env:LOCALAPPDATA/Lively Wallpaper/Logs" -Recurse -File | ForEach-Object { Get-Content $_ } | Where-Object { $_ -notmatch 'Loaded wallpaper' } | Select-Object -Skip $script:seen | ForEach-Object { $script:seen++; "LLOG $_" } }
           $script:seen = 0; & $logs | Out-Null
           $n = 0
-          foreach ($how in @(@('setwp', '--file', $mine), @('setwp', '--file', "$mine\index.html", '--monitor', '1'), @('setwp', '--file', $lib[0].FullName))) {
-            $n++; "LIVELY try $n"; $q = Start-Process $lively.FullName -ArgumentList ($how | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru; Start-Sleep 14; "LIVELY second copy ended: $($q.HasExited)"; & $logs; Look "2-try-$n"
+          foreach ($how in @(@('setwp', '--file', $mine))) {
+            $n++; Start-Sleep 5; "LIVELY try $n"; $q = Start-Process $lively.FullName -ArgumentList ($how | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru; Start-Sleep 35; "LIVELY second copy ended: $($q.HasExited)"; & $logs; Look "2-try-$n"
           }
           Get-Content "$env:LOCALAPPDATA/Lively Wallpaper/WallpaperLayout.json" | ForEach-Object { "LLOG layout $_" }
           Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
@@ -47,8 +67,12 @@ jobs:
           $s = if (Test-Path $state) { Get-Content $state -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
           if (-not $s.parts) { $s.parts = @{} }; $s.parts.wallpaper = $false
           $s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
-          Start-Process $nook.FullName -ArgumentList '--autostart'; Start-Sleep 14; Look '4-nook-over-lively'
-          Start-Sleep 5; Look '5-nook-over-lively-later'
+          Start-Process $nook.FullName -ArgumentList '--autostart'; Start-Sleep 15; Look '4-over-lively'; Order 'over'
+          Start-Sleep 15; Look '5-later'
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 4; Look '6-minimised'; Order 'minimised'
+          (New-Object -ComObject Shell.Application).ToggleDesktop(); Start-Sleep 4; Look '7-show-desktop'; Order 'showdesktop'
+          Start-Process notepad; Start-Sleep 5; Look '8-notepad'
+          Get-Process | Where-Object Name -Match '^lively' | Stop-Process -Force; Start-Sleep 6; Look '9-lively-gone'; Order 'gone'
           Get-Content "$env:APPDATA/app.nook.desktop/nook.log" -ErrorAction SilentlyContinue | ForEach-Object { "LOG $_" }
           Get-Process | Where-Object Name -Match 'lively|nook' | ForEach-Object { "RUNS $($_.Name)" }
           Get-Process | Where-Object Name -Match 'lively|nook|msedgewebview2|cef' | Stop-Process -Force -ErrorAction SilentlyContinue
