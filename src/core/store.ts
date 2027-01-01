@@ -18,6 +18,8 @@ export const covered = signal(false);
 export const clips = signal<Clip[]>([]);
 export const downloads = signal<Download[]>([]);
 export const call = signal<Call | null>(null);
+/** How often the notch's shortcut was pressed. */
+export const notchPresses = signal(0);
 /** Somebody who calls right now. */
 export const ring = signal<Ring | null>(null);
 export const update = signal<Update | null>(null);
@@ -48,6 +50,7 @@ export async function startStore(): Promise<void> {
   b.on('downloads', (d) => { downloads.value = d; });
   b.on('update', (u) => { update.value = u; });
   b.on('call', (c) => { call.value = c; });
+  b.on('notch-toggle', () => { notchPresses.value++; });
   b.on('ring', (r) => { ring.value = r; });
   b.on('message', (m) => { messages.value = [m, ...messages.value].slice(0, 12); });
 

@@ -4,7 +4,7 @@ import * as focus from '../core/focus';
 import { nextLook, applyLook } from '../core/looks';
 import { artColor, lyric, position } from '../core/music';
 import { doc } from '../core/docs';
-import { call, covered, cursor, media, messages, now, patch, ring, state, windows } from '../core/store';
+import { call, covered, cursor, media, messages, notchPresses, now, patch, ring, state, windows } from '../core/store';
 import { clockText, trackTime } from '../core/time';
 import type { AudioSession, Device, Devices, Hit } from '../core/types';
 import { ClipList } from '../tools/Tools';
@@ -144,7 +144,13 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
   // The host stops sending pointer events once the mouse is off the notch, so leaving is judged from its cursor feed.
   // Opened by its shortcut it also stays while the mouse is somewhere else, until the mouse has been on it.
   const held = useRef(false);
-  useEffect(() => { backend().on('notch-toggle', () => setOpen((was) => { held.current = !was; return !was; })); }, []);
+  const presses = useRef(notchPresses.value);
+  useEffect(() => {
+    if (presses.current === notchPresses.value) return;
+    presses.current = notchPresses.value;
+    held.current = !open;
+    setOpen(!open);
+  }, [notchPresses.value]);
   useEffect(() => {
     if (!open) return;
     let outside = 0;
