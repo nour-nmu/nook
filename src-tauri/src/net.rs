@@ -1,4 +1,5 @@
-//! Lyrics and weather. These two services are the only hosts Nook ever contacts.
+//! Lyrics, weather and updates. These services are the only hosts Nook ever contacts.
+use std::io::Read;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -10,21 +11,36 @@ use crate::log::{warn, OrWarn};
 
 const HOSTS: [&str; 3] = [net::LYRICS_HOST, net::PLACES_HOST, net::FORECAST_HOST];
 
+/// How long an installer may take on a slow line.
+const DOWNLOAD_TIME: Duration = Duration::from_secs(20 * 60);
+
+fn build(https_only: bool, redirects: u32, time: Duration) -> Agent {
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+    Agent::config_builder()
+        .tls_config(tls)
+        .https_only(https_only)
+        .max_redirects(redirects)
+        .timeout_global(Some(time))
+        .timeout_connect(Some(Duration::from_secs(5)))
+        .user_agent(concat!("Nook/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into()
+}
+
 fn agent() -> &'static Agent {
     static AGENT: OnceLock<Agent> = OnceLock::new();
-    AGENT.get_or_init(|| {
-        let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
-        Agent::config_builder()
-            .tls_config(tls)
-            .https_only(true)
-            // A redirect could lead to another host.
-            .max_redirects(0)
-            .timeout_global(Some(Duration::from_secs(12)))
-            .timeout_connect(Some(Duration::from_secs(5)))
-            .user_agent("Nook/0.1")
-            .build()
-            .into()
-    })
+    // A redirect could lead to another host.
+    AGENT.get_or_init(|| build(true, 0, Duration::from_secs(12)))
+}
+
+/// What GitHub says about the newest release. Plain http is only ever used by the Windows test, on this PC.
+pub fn release(url: &str) -> Result<String, Error> {
+    build(url.starts_with("https:"), 3, Duration::from_secs(15)).get(url).call()?.body_mut().read_to_string()
+}
+
+/// GitHub redirects to its file storage. The caller checks the fingerprint, so the host does not matter.
+pub fn installer(url: &str) -> Result<impl Read, Error> {
+    Ok(build(url.starts_with("https:"), 5, DOWNLOAD_TIME).get(url).call()?.into_body().into_reader())
 }
 
 fn fetch(url: &str) -> Result<String, Error> {

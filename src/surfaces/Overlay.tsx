@@ -2,7 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { backend, isTauri } from '../core/backend';
 import { doc } from '../core/docs';
 import * as focus from '../core/focus';
-import { now, patch, state } from '../core/store';
+import { now, patch, state, update } from '../core/store';
+import { UpdatePopup } from '../ui/Update';
 import { useHitRects } from '../ui/hits';
 import { Cat } from './Cat';
 import { Dock } from './Dock';
@@ -31,6 +32,8 @@ export function Overlay() {
     backend().on('guard', ({ site }) => setNotice(`${state.value.cat.name} closed ${site}. Back to it.`));
     backend().on('shelf-drop', (paths) => { addToShelf(paths); setNotice(paths.length === 1 ? 'Kept on your shelf' : `${paths.length} files on your shelf`); });
   }, []);
+  const fresh = update.value?.updated ? update.value.current : null;
+  useEffect(() => { if (fresh) setNotice(`Nook is now version ${fresh}`); }, [fresh]);
   const reminders = doc<Reminder[]>('reminders', []);
   const due = reminders.value.value.find((r) => r.at <= now.value);
   useEffect(() => {
@@ -49,6 +52,7 @@ export function Overlay() {
     <div class="layer overlay" style={{ '--tray': `${tray}px` }}>
       {parts.notch && <Notch notice={notice} onQuick={toggleQuick} />}
       {parts.dock && <Dock onClock={toggleQuick} />}
+      <UpdatePopup />
       {quick && <QuickPanel onClose={() => setQuick(false)} />}
       {parts.cat && <Cat floor={tray} />}
     </div>

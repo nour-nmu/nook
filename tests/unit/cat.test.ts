@@ -38,10 +38,8 @@ describe('brain', () => {
         if (i % 90 === 0) w.mouse = { x: wander() * 2000 - 200, y: 300 };
         const s = brain.step(33, w);
         poses.add(s.pose);
-        expect(s.x).toBeGreaterThanOrEqual(0);
-        expect(s.x).toBeLessThanOrEqual(w.width - w.catW);
-        expect(s.y + w.catH).toBeLessThanOrEqual(w.floorY);
-        expect(s.y).toBeGreaterThan(-w.catH);
+        // One `expect` for each of 216,000 steps would take longer than the cat.
+        if (!(s.x >= 0 && s.x <= w.width - w.catW && s.y + w.catH <= w.floorY && s.y > -w.catH)) expect.fail(`${mode}, seed ${seed}, step ${i}: at ${s.x}, ${s.y}`);
       }
       if (mode === 'roam') for (const p of ['sit', 'walk', 'jump', 'sleep'] as const) expect(poses, `seed ${seed}`).toContain(p);
     }

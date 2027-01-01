@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { backend } from './backend';
 import { defaultState, hydrate } from './looks';
-import type { App, Call, Clip, Download, MainTab, Media, Message, Rect, State } from './types';
+import type { App, Call, Clip, Download, MainTab, Media, Message, Rect, State, Update } from './types';
 
 export const state = signal<State>(hydrate(null));
 export const media = signal<Media | null>(null);
@@ -18,6 +18,7 @@ export const covered = signal(false);
 export const clips = signal<Clip[]>([]);
 export const downloads = signal<Download[]>([]);
 export const call = signal<Call | null>(null);
+export const update = signal<Update | null>(null);
 /** The last few notifications, newest first. Kept in memory only. */
 export const messages = signal<Message[]>([]);
 
@@ -43,6 +44,7 @@ export async function startStore(): Promise<void> {
   b.on('covered', (c) => { covered.value = c; });
   b.on('clips', (c) => { clips.value = c; });
   b.on('downloads', (d) => { downloads.value = d; });
+  b.on('update', (u) => { update.value = u; });
   b.on('call', (c) => { call.value = c; });
   b.on('message', (m) => { messages.value = [m, ...messages.value].slice(0, 12); });
 
@@ -55,6 +57,7 @@ export async function startStore(): Promise<void> {
 
   void optional(b.clipsGet(), (c) => { clips.value = c; });
   void optional(b.downloadsGet(), (d) => { downloads.value = d; });
+  void optional(b.updateGet(), (u) => { update.value = u; });
   void optional(b.callGet(), (c) => { call.value = c; });
 
   const tick = () => {

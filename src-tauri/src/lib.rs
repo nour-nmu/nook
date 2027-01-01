@@ -24,7 +24,7 @@ use crate::native::{autostart, com, desktop, guard, surface};
 use crate::nook::Nook;
 use crate::store::Store;
 use crate::tools::{
-    call, cleaner, clipboard, disks, docs, download, own, panel, power, programs, search, turbo, Tools,
+    call, cleaner, clipboard, disks, docs, download, own, panel, power, programs, search, turbo, update, Tools,
 };
 
 /// A poisoned lock only means another thread panicked; the data is still the best we have.
@@ -90,6 +90,9 @@ pub fn run() {
             disks::usage_scan,
             programs::installed_get,
             programs::uninstall,
+            update::update_get,
+            update::update_check,
+            update::update_install,
         ])
         .build(tauri::generate_context!());
     match app {
@@ -134,7 +137,8 @@ fn setup(app: &mut App) -> tauri::Result<()> {
     end_of_session::watch(main.hwnd()?.0 as isize, app.handle());
     watch::start(app.handle());
     tools::start(app.handle());
-    if first_run && !std::env::args().any(|a| a == autostart::FLAG) {
+    let started_with = |flag: &str| std::env::args().any(|a| a == flag);
+    if (first_run && !started_with(autostart::FLAG)) || started_with(update::UPDATED_OPEN) {
         open_main(app.handle());
     }
     Ok(())

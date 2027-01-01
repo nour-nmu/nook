@@ -176,6 +176,34 @@ $big = Start-Process notepad -WindowStyle Maximized -PassThru; Start-Sleep 4
 Shot '4e-maximised'
 Stop-Process -Id $big.Id -ErrorAction SilentlyContinue
 
+# A whole update, with this PC playing GitHub: the message, one click, and Nook is back with everything it had.
+$site = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/site"
+Copy-Item $setup.FullName "$site/Nook-Setup.exe"
+$hash = (Get-FileHash "$site/Nook-Setup.exe" -Algorithm SHA256).Hash.ToLower()
+@{ tag_name = 'v99.0.0'; body = "- A test of the update"; assets = @(@{ name = 'Nook-Setup.exe'; size = (Get-Item "$site/Nook-Setup.exe").Length; digest = "sha256:$hash"; browser_download_url = 'http://127.0.0.1:8099/Nook-Setup.exe' }) } |
+  ConvertTo-Json -Depth 5 | Set-Content "$site/latest.json" -Encoding utf8NoBOM
+$server = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', $site -PassThru -WindowStyle Hidden
+Stop-Process -Id $app.Id -Force; Start-Sleep 2
+$env:NOOK_UPDATE_URL = 'http://127.0.0.1:8099/latest.json'
+$app = Start-Process $exe.FullName -ArgumentList '--autostart' -PassThru
+$env:NOOK_UPDATE_URL = $null
+Start-Sleep 35
+Shot '4f-update'
+$before = (Get-Content $state -Raw | ConvertFrom-Json).own[0].id
+$area = [Windows.Forms.SystemInformation]::WorkingArea
+[Win]::Click($area.Right - 80, $area.Bottom - 54); Start-Sleep 1
+Shot '4g-updating'
+if (-not $app.WaitForExit(60000)) { Get-Content "$env:APPDATA/app.nook.desktop/nook.log"; throw 'Clicking Update did not start the update' }
+$new = $null
+foreach ($i in 1..60) { $new = Get-CimInstance Win32_Process -Filter "Name = 'nook.exe'" | Where-Object CommandLine -Like '*--updated*' | Select-Object -First 1; if ($new) { break }; Start-Sleep 1 }
+if (-not $new) { throw 'Nook did not come back after the update' }
+$app = Get-Process -Id $new.ProcessId; Start-Sleep 12
+Shot '4h-updated'
+if ((Get-Content $state -Raw | ConvertFrom-Json).own[0].id -ne $before) { throw 'The update lost the settings' }
+if ((Get-ItemProperty $run).Nook -notlike '*--autostart*') { throw 'The update lost the startup entry' }
+"Updated by itself: $($new.CommandLine)" | Tee-Object "$out/blinks.txt" -Append
+Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {

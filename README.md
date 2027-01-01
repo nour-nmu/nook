@@ -19,9 +19,10 @@ Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widge
 
 ## Install
 
-1. Open the latest run under **Actions**, then **Build**, and download **Nook-Setup** at the bottom.
-2. Unzip it and run the setup. Windows 10 or 11, 64-bit.
-3. The app is not signed, so Windows shows "Windows protected your PC". Press **More info**, then **Run anyway**.
+1. Download [Nook-Setup.exe](https://github.com/nour-nmu/nook/releases/latest/download/Nook-Setup.exe). Windows 10 or 11, 64-bit.
+2. Open it. The app is not signed, so Windows shows "Windows protected your PC". Press **More info**, then **Run anyway**.
+
+After that Nook updates itself: it tells you about a new version, and **Update** installs it and starts Nook again.
 
 To start it with Windows: **Settings**, first switch. To go back: **Settings**, **Quit Nook and restore my desktop**. Uninstall it from Windows Settings like any other app.
 
@@ -29,7 +30,7 @@ Video downloads need [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`winget install
 
 ## Privacy
 
-Everything stays on your PC. Nook contacts lrclib.net (song name and artist, for lyrics) and open-meteo.com (your city, for weather), and you can turn both off. Clipboard history is never written to disk.
+Everything stays on your PC. Nook contacts lrclib.net (song name and artist, for lyrics) open-meteo.com (your city, for weather) and github.com (to look for a new version), and you can turn each of them off. Clipboard history is never written to disk.
 
 ## Develop
 
@@ -44,5 +45,7 @@ cd src-tauri && cargo test -p nook-core
 npx tauri dev                        # the real app, on Windows
 npx tauri build                      # the installer
 ```
+
+**To release:** raise the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json` and both `Cargo.toml` files, add its points to `CHANGELOG.md`, and merge. GitHub tests it and publishes the release.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together, [docs/TOOLS.md](docs/TOOLS.md) the Windows features, [docs/CUSTOM.md](docs/CUSTOM.md) own wallpapers and cursors.

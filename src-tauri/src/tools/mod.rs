@@ -13,6 +13,7 @@ pub mod programs;
 pub mod search;
 pub mod siteguard;
 pub mod turbo;
+pub mod update;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicUsize;
@@ -39,6 +40,7 @@ pub struct Tools {
     pub docs: Mutex<()>,
     pub cleaning: Mutex<()>,
     pub cpu: Mutex<CpuMeter>,
+    pub updater: Mutex<update::Updater>,
 }
 
 impl Tools {
@@ -54,7 +56,12 @@ impl Tools {
             docs: Mutex::default(),
             cleaning: Mutex::default(),
             cpu: Mutex::default(),
+            updater: Mutex::new(update::Updater::new()),
         }
+    }
+
+    pub fn update_dir(&self) -> PathBuf {
+        self.data_dir.join("update")
     }
 
     /// The user's own wallpapers and cursors. The only folder the asset protocol serves.
@@ -71,6 +78,8 @@ pub fn start(app: &AppHandle) {
     let mut siteguard = siteguard::Watcher::default();
     every(app, Duration::from_millis(500), move |app, nook| siteguard.step(app, nook));
     every(app, Duration::from_secs(2), call::step);
+    let mut updates = update::Watcher::default();
+    every(app, Duration::from_secs(5), move |app, nook| updates.step(app, nook));
     let mut messages = messages::Watcher::default();
     every(app, Duration::from_secs(1), move |app, nook| messages.step(app, nook));
 }
