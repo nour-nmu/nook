@@ -36,6 +36,7 @@ public static class Win {
     }
     return changes;
   }
+  public static int Shown(uint pid) { int n = 0; EnumWindows((h, p) => { uint owner; GetWindowThreadProcessId(h, out owner); if (owner == pid && IsWindowVisible(h)) n++; return true; }, IntPtr.Zero); return n; }
   public static bool TaskbarVisible() { return IsWindowVisible(FindWindow("Shell_TrayWnd", null)); }
   public static List<string> Of(uint pid) {
     var found = new List<string>();
@@ -111,6 +112,33 @@ Steady 'small window in front'
 [Win]::Click($middle + 340, 60); Steady 'widget clicked'
 Stop-Process -Id $small.Id -ErrorAction SilentlyContinue
 
+# The same with Nook's own window open, and under a layer like the ones graphics drivers draw over the whole screen.
+Start-Process $exe.FullName; Start-Sleep 4
+[Win]::Click($middle, 3); [Win]::Click($middle - 156, 24); Steady 'notch clicked with the app open'
+[Win]::Click($middle - 120, 24); Steady 'notch tab changed with the app open'
+Shot '4b-app-and-notch'
+$form = @'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Windows.Forms.Primitives, System.ComponentModel.Primitives, System.Drawing.Primitives 'public class Layer : System.Windows.Forms.Form { public static int Ex; protected override System.Windows.Forms.CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= Ex; return p; } } }'
+[Layer]::Ex = EXSTYLE
+$f = New-Object Layer; $f.Text = 'Smoke'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'
+$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 'Navy'; if (EXSTYLE) { $f.Opacity = 0.05; $f.TopMost = $true }
+$f.Add_Shown({ if (-not EXSTYLE) { $f.Activate() } }); [Windows.Forms.Application]::Run($f)
+'@
+function Form($ex) { $form.Replace('EXSTYLE', $ex) | Set-Content "$out/form.ps1"; Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', "$out/form.ps1" -PassThru }
+$shown = [Win]::Shown($app.Id)
+$layer = Form '0x08080020'; Start-Sleep 6
+Steady 'under a click-through layer'
+[Win]::Click(300, 640); Steady 'desktop clicked under the layer'
+[Win]::Click($middle, 3); [Win]::Click($middle - 156, 24); Steady 'notch clicked under the layer'
+$under = [Win]::Shown($app.Id)
+Stop-Process -Id $layer.Id -ErrorAction SilentlyContinue; Start-Sleep 1
+$movie = Form '0'; Start-Sleep 6
+[Win]::Click(300, 640); Steady 'full-screen app in front'
+$covered = [Win]::Shown($app.Id); Shot '4c-full-screen'
+Stop-Process -Id $movie.Id -ErrorAction SilentlyContinue; Start-Sleep 2
+"Nook windows shown: $shown, under the layer $under, behind a full-screen app $covered, after it $([Win]::Shown($app.Id))" | Tee-Object "$out/blinks.txt" -Append
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {
@@ -134,5 +162,7 @@ if (-not [Win]::TaskbarVisible()) { throw 'The taskbar is gone after quitting' }
 $uninstall = Get-ChildItem "$env:LOCALAPPDATA/Nook/uninstall*.exe" | Select-Object -First 1
 Start-Process $uninstall.FullName -ArgumentList '/S' -Wait; Start-Sleep 5
 if (Test-Path $exe.FullName) { throw 'Uninstalling left Nook behind' }
+if ($under -lt $shown) { throw 'A click-through layer hid the notch' }
+if ($covered -ge $shown) { throw 'A full-screen app did not hide the notch' }
 if ($blinks) { throw "Nook blinked $blinks times" }
 'Smoke test passed'
