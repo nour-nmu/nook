@@ -2,6 +2,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use nook_core::apps::{
     app_key, build_list, display_name, file_name, file_stem, folder_version, is_launchable, is_versioned_folder,
@@ -18,7 +19,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::{com, icons, input, process, window};
+use crate::lock;
 use crate::log::OrWarn;
+use crate::nook::Nook;
 
 /// Caches so that a refresh costs little more than walking the window list.
 #[derive(Default)]
@@ -27,9 +30,41 @@ pub struct Apps {
     paths: HashMap<(isize, u32), String>,
     /// Pinned path to identity.
     keys: HashMap<String, String>,
-    /// Path to name and icon.
-    looks: HashMap<String, (String, Option<String>)>,
-    pub list: Vec<App>,
+    list: Vec<App>,
+}
+
+/// Name and icon of any executable or shortcut. Loading one can take a while, so that happens outside the lock.
+#[derive(Default)]
+pub struct Looks(Mutex<HashMap<String, (String, Option<String>)>>);
+
+impl Looks {
+    pub fn get(&self, path: &str) -> (String, Option<String>) {
+        if let Some(found) = lock(&self.0).get(path).cloned() {
+            return found;
+        }
+        let name = if is_link(path) {
+            file_stem(path).to_owned()
+        } else {
+            display_name(path, process::description(path).as_deref())
+        };
+        let icon = com::sta(|| store_app_id(path).and_then(|id| icons::load(&id)).or_else(|| icons::load(path)));
+        lock(&self.0).insert(path.to_owned(), (name.clone(), icon.clone()));
+        (name, icon)
+    }
+
+    /// Icons can fail while the shell is still starting. Called when the UI asks for a fresh list.
+    pub fn retry_missing_icons(&self) {
+        lock(&self.0).retain(|_, (_, icon)| icon.is_some());
+    }
+}
+
+/// The current list of pinned and running apps.
+pub fn refresh(nook: &Nook) -> Vec<App> {
+    let pinned = nook.store.settings().pinned;
+    let (pinned, running, active) = lock(&nook.apps).survey(&pinned, nook.foreground());
+    let list = build_list(&pinned, &running, active.as_deref(), |p| nook.looks.get(p));
+    lock(&nook.apps).list.clone_from(&list);
+    list
 }
 
 impl Apps {
@@ -56,28 +91,15 @@ impl Apps {
         key
     }
 
-    /// Name and icon for any executable or shortcut.
-    pub fn look(&mut self, path: &str) -> (String, Option<String>) {
-        look(&mut self.looks, path)
-    }
-
-    /// Icons can fail while the shell is still starting. Called when the UI asks for a fresh list.
-    pub fn retry_missing_icons(&mut self) {
-        self.looks.retain(|_, (_, icon)| icon.is_some());
-    }
-
-    /// `foreground` is the last foreground window that was not one of our surfaces.
-    pub fn refresh(&mut self, pinned: &[String], foreground: isize) {
+    /// Pinned apps, running executables and the active one. `foreground` is the last foreground window that was not one
+    /// of our surfaces.
+    fn survey(&mut self, pinned: &[String], foreground: isize) -> (Vec<Pinned>, Vec<String>, Option<String>) {
         let mut running: Vec<String> = window::apps().iter().filter_map(|h| self.path_of(*h)).collect();
         // A steady order, since the window list changes with every focus.
         running.sort_by_key(|p| file_name(p).to_lowercase());
         self.paths.retain(|(hwnd, _), _| window::exists(*hwnd));
-
-        let active = self.active_key(foreground);
-        let pinned: Vec<Pinned> =
-            pinned.iter().map(|p| Pinned { path: p.clone(), key: self.key_of_pinned(p) }).collect();
-        let looks = &mut self.looks;
-        self.list = build_list(&pinned, &running, active.as_deref(), |p| look(looks, p));
+        let pinned = pinned.iter().map(|p| Pinned { path: p.clone(), key: self.key_of_pinned(p) }).collect();
+        (pinned, running, self.active_key(foreground))
     }
 
     fn active_key(&mut self, foreground: isize) -> Option<String> {
@@ -130,20 +152,6 @@ pub fn focus(hwnd: isize) {
 
 fn is_link(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(".lnk")
-}
-
-fn look(cache: &mut HashMap<String, (String, Option<String>)>, path: &str) -> (String, Option<String>) {
-    if let Some(found) = cache.get(path) {
-        return found.clone();
-    }
-    let name = if is_link(path) {
-        file_stem(path).to_owned()
-    } else {
-        display_name(path, process::description(path).as_deref())
-    };
-    let icon = com::sta(|| store_app_id(path).and_then(|id| icons::load(&id)).or_else(|| icons::load(path)));
-    cache.insert(path.to_owned(), (name.clone(), icon.clone()));
-    (name, icon)
 }
 
 /// A UWP window belongs to a shared host process; the app itself owns a child of it.

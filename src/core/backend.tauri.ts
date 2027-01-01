@@ -1,8 +1,9 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import type { Backend } from './backend';
 
-export function tauriBackend(): Backend {
+export async function tauriBackend(): Promise<Backend> {
+  const mediaDir = await invoke<string>('media_dir');
   const win = getCurrentWebviewWindow();
   return {
     stateGet: () => invoke('state_get'),
@@ -44,6 +45,10 @@ export function tauriBackend(): Backend {
     usageScan: (path) => invoke('usage_scan', { path }),
     installedGet: () => invoke('installed_get'),
     uninstall: (id) => invoke('uninstall', { id }),
+    mediaSave: (bytes, ext) => invoke('media_save', bytes, { headers: { ext } }),
+    mediaDelete: (name) => invoke('media_delete', { name }),
+    mediaUrl: (name) => convertFileSrc(`${mediaDir}\\${name}`),
+    statsGet: () => invoke('stats_get'),
     quit: () => invoke('quit'),
     windowAction: (a) => (a === 'minimize' ? win.minimize() : a === 'maximize' ? win.toggleMaximize() : win.close()),
     on: (event, fn) => { void win.listen(event, (e) => fn(e.payload as Parameters<typeof fn>[0])); },

@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
-import { state } from '../core/store';
+import { useEffect, useRef } from 'preact/hooks';
+import { state, windows } from '../core/store';
 import { Desktop } from './Desktop';
 import { Main } from './Main';
 import { Overlay } from './Overlay';
@@ -18,11 +19,16 @@ export function onPreviewWindow(a: 'show' | 'minimize' | 'maximize' | 'close'): 
 /** All four windows stacked in one page, so the whole desktop runs in a browser. */
 export function Preview() {
   const { parts } = state.value;
+  const app = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = app.current?.getBoundingClientRect();
+    windows.value = box ? [{ x: box.x, y: box.y, w: box.width, h: box.height }] : [];
+  }, [mode.value]);
   return (
     <>
       {parts.wallpaper ? <Wallpaper /> : <div class="layer plain" />}
       {parts.widgets && <Desktop />}
-      {mode.value !== 'hidden' && <div class={`preview-window ${mode.value}`}><Main /></div>}
+      {mode.value !== 'hidden' && <div ref={app} class={`preview-window ${mode.value}`}><Main /></div>}
       <Overlay />
       {searching.value && <div class="preview-search"><Search onHide={() => { searching.value = false; }} /></div>}
     </>

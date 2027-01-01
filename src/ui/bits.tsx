@@ -20,6 +20,18 @@ export function Toggle({ label, hint, on, onChange }: { label: string; hint?: st
   );
 }
 
+export function Slider({ label, value, min = 0, max, unit = '', onInput }: { label: string; value: number; min?: number; max: number; unit?: string; onInput: (v: number) => void }) {
+  return <div class="slide"><input type="range" min={min} max={max} value={value} aria-label={label} style={{ '--v': `${((value - min) / (max - min)) * 100}%` }} onInput={(e) => onInput(Number(e.currentTarget.value))} /><small>{value}{unit}</small></div>;
+}
+
+export function FilePick({ accept, multiple, onFiles, children, class: name = 'file' }: { accept: string; multiple?: boolean; onFiles: (files: File[]) => void; children: ComponentChildren; class?: string }) {
+  return (
+    <label class={`filepick ${name}`}>{children}
+      <input type="file" accept={accept} multiple={multiple} onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (files.length) onFiles(files); }} />
+    </label>
+  );
+}
+
 export function Controls() {
   const act = (a: 'prev' | 'toggle' | 'next') => () => { void backend().mediaControl(a); };
   return (

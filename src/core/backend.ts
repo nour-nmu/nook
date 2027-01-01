@@ -1,6 +1,6 @@
 import type {
   App, AudioSession, Call, Clip, DocName, Download, Drive, FileKind, Hit, Installed, Junk, MainTab, Media, MediaAction, Message, Panel,
-  PowerAction, Rect, SettingsPage, State, Usage, Weather,
+  PowerAction, Rect, SettingsPage, State, Stats, Usage, Weather,
 } from './types';
 
 export interface Events {
@@ -49,6 +49,11 @@ export interface Backend {
   usageScan(path: string): Promise<Usage[]>;
   installedGet(): Promise<Installed[]>;
   uninstall(id: string): Promise<void>;
+  /** Stores the bytes and returns the file name. */
+  mediaSave(bytes: ArrayBuffer, ext: string): Promise<string>;
+  mediaDelete(name: string): Promise<void>;
+  mediaUrl(name: string): string;
+  statsGet(): Promise<Stats>;
   quit(): Promise<void>;
   windowAction(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
   on<K extends keyof Events>(event: K, fn: (payload: Events[K]) => void): void;

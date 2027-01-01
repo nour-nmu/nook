@@ -1,16 +1,17 @@
 # Nook
 
-Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widgets, dock, cursor and cat change together.
+Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widgets and cat change together. Or use your own pictures, videos and cursor.
 
 ![Nook](docs/nook.png)
 
 ## What it does
 
-- **Looks:** 12 looks to mix with 12 painted wallpapers, 9 materials, and rain, snow, fog, dust or fireflies.
-- **Notch:** move the mouse to the top of the screen for music with live lyrics, a volume for every app, a timer, tasks, the clipboard, a file shelf and shortcuts.
+- **Looks:** 22 looks to mix with 22 painted wallpapers, 9 materials, and rain, snow, fog, dust, fireflies, petals, leaves, meteors or bubbles.
+- **Your own:** any picture or video as wallpaper, any picture, `.cur` or `.ani` as cursor, or one of 8 cursor shapes in any colour. Accent, font, corners, see-through, blur and dimming are yours too. Your Windows cursor stays unless you pick another.
+- **Notch:** move the mouse to the top of the screen for music with live lyrics, a volume for every app, a timer, tasks, the clipboard, a file shelf and shortcuts. Over a window it shrinks to a thin line that never takes clicks; rest the mouse on it to open it.
 - **Quick settings:** sound, brightness, night light and power, from the button in the notch.
 - **Dock:** optional and off at first, so your own taskbar stays as it is. Turn it on in Settings. It can also replace the Windows taskbar.
-- **Widgets:** clock and weather, music, today, water, habits, moon, countdown and photos.
+- **Widgets:** 20 of them, in four sizes: clock, round clock, calendar, weather, music, today, sticky note, focus timer, this PC, world clock, year, quick launch, kind words, breathe, your cat, water, habits, moon, countdown and photos.
 - **Cat:** 15 breeds. It walks on your windows, follows the mouse or naps, and closes distracting tabs during a focus session.
 - **Space:** notes, an endless drawing and mood board with background removal, and a week planner.
 - **Tools:** search with Alt + Space, video downloads, reminders, a reading list, screen recording.
@@ -22,7 +23,7 @@ Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widge
 2. Unzip it and run the setup. Windows 10 or 11, 64-bit.
 3. The app is not signed, so Windows shows "Windows protected your PC". Press **More info**, then **Run anyway**.
 
-To go back: **Settings**, **Quit Nook and restore my desktop**. Uninstall it from Windows Settings like any other app.
+To start it with Windows: **Settings**, first switch. To go back: **Settings**, **Quit Nook and restore my desktop**. Uninstall it from Windows Settings like any other app.
 
 Video downloads need [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`winget install yt-dlp`).
 
@@ -44,4 +45,4 @@ npx tauri dev                        # the real app, on Windows
 npx tauri build                      # the installer
 ```
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together, [docs/TOOLS.md](docs/TOOLS.md) the Windows features.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together, [docs/TOOLS.md](docs/TOOLS.md) the Windows features, [docs/CUSTOM.md](docs/CUSTOM.md) own wallpapers and cursors.

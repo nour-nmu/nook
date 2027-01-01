@@ -37,6 +37,11 @@ public static class Win {
     return changes;
   }
   public static int Shown(uint pid) { int n = 0; EnumWindows((h, p) => { uint owner; GetWindowThreadProcessId(h, out owner); if (owner == pid && IsWindowVisible(h)) n++; return true; }, IntPtr.Zero); return n; }
+  [StructLayout(LayoutKind.Sequential)] struct IconInfo { public bool icon; public int x, y; public IntPtr mask, color; }
+  [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr module, int id);
+  [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr icon, out IconInfo info);
+  /// Where the arrow clicks. Windows' own arrow clicks at its tip, close to 0,0.
+  public static string ArrowHotspot() { IconInfo i; GetIconInfo(LoadCursor(IntPtr.Zero, 32512), out i); return i.x + "," + i.y; }
   public static bool TaskbarVisible() { return IsWindowVisible(FindWindow("Shell_TrayWnd", null)); }
   public static List<string> Of(uint pid) {
     var found = new List<string>();
@@ -139,6 +144,38 @@ $covered = [Win]::Shown($app.Id); Shot '4c-full-screen'
 Stop-Process -Id $movie.Id -ErrorAction SilentlyContinue; Start-Sleep 2
 "Nook windows shown: $shown, under the layer $under, behind a full-screen app $covered, after it $([Win]::Shown($app.Id))" | Tee-Object "$out/blinks.txt" -Append
 
+# The user's own wallpaper and cursor, the startup entry, and the notch over a maximised window.
+$arrow = [Win]::ArrowHotspot()
+Stop-Process -Id $app.Id -Force; Start-Sleep 2
+$media = New-Item -ItemType Directory -Force "$env:APPDATA/app.nook.desktop/media"
+function Picture($file, $w, $h, $color) {
+  $img = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($img)
+  $g.Clear($color); $g.FillEllipse([Drawing.Brushes]::Gold, $w / 4, $h / 4, $w / 2, $h / 2); $img.Save("$media/$file"); $g.Dispose(); $img.Dispose()
+}
+$paper = '0123456789abcdef0123456789abcdef.png'; $tip = 'fedcba9876543210fedcba9876543210.png'
+Picture $paper 1600 900 ([Drawing.Color]::DarkRed); Picture $tip 64 64 ([Drawing.Color]::Transparent)
+$s = Get-Content $state -Raw | ConvertFrom-Json
+$set = @{
+  own = @(@{ id = "own:$paper"; file = $paper; kind = 'image'; name = 'Test'; thumb = ''; accent = '#ffd000'; tint = '#802020'; dark = '#100404' })
+  scene = "own:$paper"; effect = 'still'; cursor = @{ file = $tip; size = 32; hotX = 0.5; hotY = 0.5 }
+}
+$set.Keys | ForEach-Object { $s | Add-Member -Force $_ $set[$_] }
+$s.parts.autostart = $true
+$s | ConvertTo-Json -Depth 20 | Set-Content $state -Encoding utf8NoBOM
+$app = Start-Process $exe.FullName -ArgumentList '--autostart' -PassThru; Start-Sleep 12
+Shot '4d-own-wallpaper'
+$seen = (New-Object Drawing.Bitmap "$out/4d-own-wallpaper.png").GetPixel(60, [int]([Windows.Forms.SystemInformation]::PrimaryMonitorSize.Height * 0.7))
+if ($seen.R -lt 100 -or $seen.G -gt 60) { throw "The own wallpaper is not shown, the pixel is $seen" }
+$own = [Win]::ArrowHotspot()
+"Cursor hotspot before $arrow, with an own cursor $own" | Tee-Object "$out/blinks.txt" -Append
+if ($own -eq $arrow) { throw 'The own cursor was not used' }
+$run = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
+$entry = (Get-ItemProperty $run).Nook
+if ($entry -notlike '*nook.exe*--autostart*') { throw "Starting with Windows is not set up: $entry" }
+$big = Start-Process notepad -WindowStyle Maximized -PassThru; Start-Sleep 4
+Shot '4e-maximised'
+Stop-Process -Id $big.Id -ErrorAction SilentlyContinue
+
 # The bare desktop: icons, widgets and wallpaper, after Win+D. Then search, opened by its shortcut.
 Add-Type '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);' -Name Keys -Namespace Native
 function Press($held, $key) {
@@ -158,10 +195,12 @@ if (-not $app.WaitForExit(10000)) { throw 'Nook did not quit when asked' }
 Start-Sleep 2
 Shot '7-after-quit'
 if (-not [Win]::TaskbarVisible()) { throw 'The taskbar is gone after quitting' }
+if ([Win]::ArrowHotspot() -ne $arrow) { throw 'The cursor did not come back after quitting' }
 
 $uninstall = Get-ChildItem "$env:LOCALAPPDATA/Nook/uninstall*.exe" | Select-Object -First 1
 Start-Process $uninstall.FullName -ArgumentList '/S' -Wait; Start-Sleep 5
 if (Test-Path $exe.FullName) { throw 'Uninstalling left Nook behind' }
+if ((Get-ItemProperty $run).Nook) { throw 'Uninstalling left the startup entry behind' }
 if ($under -lt $shown) { throw 'A click-through layer hid the notch' }
 if ($covered -ge $shown) { throw 'A full-screen app did not hide the notch' }
 if ($blinks) { throw "Nook blinked $blinks times" }

@@ -1,31 +1,42 @@
 import type { BreedId, EffectId, MaterialId, Placement, SceneId, State, WidgetId } from './types';
 
 export interface Look {
-  id: string; name: string; scene: SceneId; effect: EffectId; material: MaterialId; cursor: string; breed: BreedId;
+  id: string; name: string; scene: SceneId; effect: EffectId; material: MaterialId; breed: BreedId;
 }
 
-const look = (id: string, name: string, scene: SceneId, effect: EffectId, material: MaterialId, cursor: string, breed: BreedId): Look =>
-  ({ id, name, scene, effect, material, cursor, breed });
+const look = (id: string, name: string, scene: SceneId, effect: EffectId, material: MaterialId, breed: BreedId): Look =>
+  ({ id, name, scene, effect, material, breed });
 
 export const LOOKS: Look[] = [
-  look('rain-city', 'Last bus home', 'rain-city', 'rain', 'neon', '#4fd8e0', 'tuxedo'),
-  look('crimson-wood', 'Crimson wood', 'crimson-wood', 'calm', 'midnight', '#ff4f8b', 'black'),
-  look('lantern-lake', 'Lantern lake', 'lantern-lake', 'fireflies', 'glass', '#ffd27a', 'blue'),
-  look('peach-fog', 'Peach fog', 'peach-fog', 'fog', 'pearl', '#ffb48a', 'cream'),
-  look('snowfield', 'Long way north', 'snowfield', 'snow', 'crystal', '#bfe3f2', 'white'),
-  look('violet-dusk', 'Violet dusk', 'violet-dusk', 'calm', 'blush', '#c79bff', 'siamese'),
-  look('midnight-train', 'Midnight train', 'midnight-train', 'calm', 'champagne', '#f0c987', 'calico'),
-  look('aurora', 'Northern sky', 'aurora', 'snow', 'aurora', '#6ff0b8', 'silver'),
-  look('deep-space', 'Deep space', 'deep-space', 'still', 'metal', '#9fa8ff', 'grey'),
-  look('teal-wood', 'Teal wood', 'teal-wood', 'fireflies', 'glass', '#5ce0d0', 'brown-tabby'),
-  look('cloud-tower', 'Cloud tower', 'cloud-tower', 'calm', 'crystal', '#8fc4ff', 'cow'),
-  look('sunset-hills', 'Sunset hills', 'sunset-hills', 'fireflies', 'blush', '#ff8f6b', 'orange'),
+  look('rain-city', 'Last bus home', 'rain-city', 'rain', 'neon', 'tuxedo'),
+  look('crimson-wood', 'Crimson wood', 'crimson-wood', 'calm', 'midnight', 'black'),
+  look('lantern-lake', 'Lantern lake', 'lantern-lake', 'fireflies', 'glass', 'blue'),
+  look('peach-fog', 'Peach fog', 'peach-fog', 'fog', 'pearl', 'cream'),
+  look('snowfield', 'Long way north', 'snowfield', 'snow', 'crystal', 'white'),
+  look('violet-dusk', 'Violet dusk', 'violet-dusk', 'calm', 'blush', 'siamese'),
+  look('midnight-train', 'Midnight train', 'midnight-train', 'calm', 'champagne', 'calico'),
+  look('aurora', 'Northern sky', 'aurora', 'snow', 'aurora', 'silver'),
+  look('deep-space', 'Deep space', 'deep-space', 'still', 'metal', 'grey'),
+  look('teal-wood', 'Teal wood', 'teal-wood', 'fireflies', 'glass', 'brown-tabby'),
+  look('cloud-tower', 'Cloud tower', 'cloud-tower', 'calm', 'crystal', 'cow'),
+  look('sunset-hills', 'Sunset hills', 'sunset-hills', 'fireflies', 'blush', 'orange'),
+  look('cherry-lane', 'Cherry lane', 'cherry-lane', 'petals', 'blush', 'calico'),
+  look('desert-stars', 'Desert stars', 'desert-stars', 'meteors', 'champagne', 'cream'),
+  look('deep-reef', 'Deep reef', 'deep-reef', 'bubbles', 'aurora', 'blue'),
+  look('cozy-room', 'Cozy room', 'cozy-room', 'still', 'champagne', 'orange'),
+  look('harbor-dawn', 'Harbour dawn', 'harbor-dawn', 'fog', 'pearl', 'silver'),
+  look('neon-arcade', 'Neon arcade', 'neon-arcade', 'calm', 'neon', 'black'),
+  look('mushroom-glade', 'Mushroom glade', 'mushroom-glade', 'fireflies', 'midnight', 'brown-tabby'),
+  look('lavender-field', 'Lavender field', 'lavender-field', 'calm', 'crystal', 'siamese'),
+  look('rice-terraces', 'Rice terraces', 'rice-terraces', 'leaves', 'glass', 'cow'),
+  look('minimal-dunes', 'Quiet dunes', 'minimal-dunes', 'still', 'pearl', 'white'),
 ];
 
-export const CURSOR_COLORS = ['#ff4f8b', '#ff8f6b', '#ffd27a', '#6ff0b8', '#4fd8e0', '#8fc4ff', '#c79bff', '#ffffff'];
+/** Offered for cursors and the accent. */
+export const SWATCHES = ['#ff4f8b', '#ff8f6b', '#ffd27a', '#6ff0b8', '#4fd8e0', '#8fc4ff', '#c79bff', '#ffffff'];
 
 export const applyLook = (l: Look, s: State): Partial<State> => ({
-  look: l.id, scene: l.scene, effect: l.effect, material: l.material, cursor: l.cursor, cat: { ...s.cat, breed: l.breed },
+  look: l.id, scene: l.scene, effect: l.effect, material: l.material, cat: { ...s.cat, breed: l.breed },
 });
 
 /** A look other than the current one, stepping through the list. */
@@ -37,7 +48,7 @@ interface Size { w: number; h: number }
 function firstWidgets(screen: Size): Placement[] {
   const GAP = 18, EDGE = 24;
   const columns: { width: number; items: [WidgetId, number, number][] }[] = [
-    { width: 284, items: [['clock', 233, 106], ['music', 257, 199], ['habits', 284, 143]] },
+    { width: 284, items: [['clock', 233, 128], ['music', 257, 199], ['habits', 284, 143]] },
     { width: 149, items: [['moon', 149, 169], ['countdown', 149, 155], ['water', 149, 173]] },
   ];
   let right = screen.w - EDGE;
@@ -57,9 +68,10 @@ export function defaultState(now = new Date(), screen: Size = { w: 1920, h: 1080
   const first = LOOKS[2];
   const nextYear = new Date(now.getFullYear() + 1, 0, 1);
   return {
-    version: 1,
+    version: 2,
     onboarded: false,
-    look: first.id, scene: first.scene, effect: first.effect, material: first.material, cursor: null,
+    look: first.id, scene: first.scene, effect: first.effect, material: first.material, cursor: null, own: [],
+    style: { accent: null, font: 'system', radius: 22, opacity: 1, hour12: false, fahrenheit: false, locked: false, dim: 0, blur: 0, fps: 60, notchOver: 'slim', notchOpens: 'hover' },
     widgets: firstWidgets(screen),
     cat: { breed: first.breed, name: 'Biscuit', mode: 'roam', size: 2, fedAt: 0 },
     parts: { wallpaper: true, widgets: true, dock: false, notch: true, cat: true, lyrics: true, replaceTaskbar: false, autostart: false, clipboard: true, messages: false, search: true },
@@ -68,7 +80,7 @@ export function defaultState(now = new Date(), screen: Size = { w: 1920, h: 1080
     water: { day: '', cups: 0, goal: 8 },
     habits: [{ id: 'move', name: 'Move', days: [] }, { id: 'read', name: 'Read', days: [] }, { id: 'sleep', name: 'Sleep early', days: [] }],
     countdown: { label: 'New year', date: dayOf(nextYear) },
-    photos: [], city: '',
+    photos: [], city: '', note: '', zones: ['Europe/London', 'America/New_York', 'Asia/Tokyo'],
     focus: { minutes: 25, endsAt: null, leftMs: null },
     guard: { on: true, sites: ['TikTok', 'Instagram', 'Facebook', 'Reddit', 'Twitch', 'Netflix'] },
     turbo: false,
@@ -83,5 +95,7 @@ function dayOf(d: Date): string {
 export function hydrate(saved: Partial<State> | null): State {
   const base = defaultState();
   if (!saved) return base;
-  return { ...base, ...saved, cat: { ...base.cat, ...saved.cat }, parts: { ...base.parts, ...saved.parts }, focus: { ...base.focus, ...saved.focus } };
+  // Version 1 let looks pick a heart cursor nobody asked for.
+  const cursor = saved.version === 2 ? saved.cursor ?? null : null;
+  return { ...base, ...saved, version: 2, cursor, style: { ...base.style, ...saved.style }, cat: { ...base.cat, ...saved.cat }, parts: { ...base.parts, ...saved.parts }, focus: { ...base.focus, ...saved.focus } };
 }

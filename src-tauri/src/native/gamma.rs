@@ -44,14 +44,14 @@ pub fn apply(warmth: f64) -> bool {
     let mut original = lock(&ORIGINAL);
     let mut any = false;
     for_each_display(|dc, name| {
-        if !original.iter().any(|(n, _)| *n == name) {
-            let mut before: Ramp = [[0; 256]; 3];
-            // SAFETY: a ramp is exactly the 3 x 256 words the call writes.
-            if unsafe { GetDeviceGammaRamp(dc, (&raw mut before).cast()) }.as_bool() {
-                original.push((name, before));
-            }
+        let mut now: Ramp = [[0; 256]; 3];
+        // SAFETY: a ramp is exactly the 3 x 256 words the call writes.
+        let known = unsafe { GetDeviceGammaRamp(dc, (&raw mut now).cast()) }.as_bool();
+        if known && !original.iter().any(|(n, _)| *n == name) {
+            original.push((name, now));
         }
-        any |= set(dc, &ramp);
+        // Setting a ramp can make the picture hitch, so only when it is needed.
+        any |= (known && now == ramp) || set(dc, &ramp);
     });
     any
 }

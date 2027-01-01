@@ -1,6 +1,8 @@
 //! The UI state is opaque JSON. Rust merges patches and reads only the switches it acts on.
 use serde_json::{Map, Value};
 
+use crate::cursor::Cursor;
+
 pub type State = Map<String, Value>;
 
 /// Shallow merge of top-level keys.
@@ -16,7 +18,7 @@ pub struct Settings {
     pub overlay: bool,
     pub replace_taskbar: bool,
     pub autostart: bool,
-    pub cursor: Option<[u8; 3]>,
+    pub cursor: Option<Cursor>,
     pub pinned: Vec<String>,
     pub clipboard: bool,
     pub messages: bool,
@@ -48,7 +50,7 @@ impl Settings {
             // Without the dock there would be nothing left to switch apps with.
             replace_taskbar: part("replaceTaskbar", false) && part("dock", false),
             autostart: part("autostart", false),
-            cursor: state.get("cursor").and_then(Value::as_str).and_then(parse_hex),
+            cursor: state.get("cursor").and_then(Cursor::read),
             pinned: strings(state.get("pinned")),
             clipboard: part("clipboard", true),
             messages: part("messages", false),
@@ -58,13 +60,6 @@ impl Settings {
             guard_sites: strings(guard.and_then(|g| g.get("sites"))),
         }
     }
-}
-
-/// `#rrggbb` to RGB.
-pub fn parse_hex(s: &str) -> Option<[u8; 3]> {
-    let hex = s.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))?;
-    let n = u32::from_str_radix(hex, 16).ok()?;
-    Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
 }
 
 #[cfg(test)]
@@ -85,12 +80,14 @@ mod tests {
 
     #[test]
     fn settings_read_the_contract_fields() {
+        let file = crate::assets::file_name(1, "png");
         let s = Settings::read(&obj(json!({
             "parts": {"wallpaper": true, "widgets": false, "notch": false, "dock": false, "replaceTaskbar": "yes"},
-            "cursor": "#ff80C0", "pinned": ["C:\\a.exe", 3]
+            "cursor": {"file": file, "size": 40, "hotX": 0, "hotY": 0}, "pinned": ["C:\\a.exe", 3]
         })));
         assert!(s.wallpaper && s.overlay && !s.desktop && !s.replace_taskbar && !s.autostart);
-        assert_eq!(s.cursor, Some([0xff, 0x80, 0xc0]));
+        assert_eq!(s.cursor.map(|c| c.file), Some(file));
+        assert_eq!(Settings::read(&obj(json!({"cursor": "#ff80C0"}))).cursor, None, "a heart of older versions");
         assert_eq!(s.pinned, ["C:\\a.exe"]);
         let empty = Settings::read(&State::new());
         assert!(empty.wallpaper && empty.desktop && empty.overlay && !empty.replace_taskbar && !empty.autostart);
@@ -109,12 +106,5 @@ mod tests {
         assert_eq!(read(false, json!(5)), None);
         let empty = Settings::read(&State::new());
         assert!(empty.clipboard && empty.search && !empty.messages && !empty.turbo);
-    }
-
-    #[test]
-    fn hex_is_strict() {
-        for bad in ["ff80c0", "#fff", "#ff80cg", "#+f80c0", "#é80c"] {
-            assert_eq!(parse_hex(bad), None, "{bad}");
-        }
     }
 }

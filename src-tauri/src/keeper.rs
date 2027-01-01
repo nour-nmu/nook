@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use nook_core::cursor::Cursor;
+use nook_core::fullscreen::{in_sight, Event, Role, Seen, Watch};
 use nook_core::geom::{rect_to_css, PxRect, Rect};
 use tauri::webview::{Color, PageLoadEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -11,7 +13,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder}
 use crate::lock;
 use crate::log::{warn, OrWarn};
 use crate::native::desktop::Host;
-use crate::native::{autostart, desktop, guard, surface, window};
+use crate::native::{autostart, cursor, desktop, guard, surface, window};
 use crate::nook::{emit_to, of, Nook, Surface};
 use crate::tools::{search, turbo};
 
@@ -26,16 +28,33 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 /// Shown until the page has painted.
 pub const DUSK: Color = Color(24, 22, 44, 255);
 
-#[derive(Default)]
 pub struct Keeper {
+    started: Instant,
     retry_at: HashMap<&'static str, Instant>,
-    windows: Vec<Rect>,
-    overlay_known: bool,
-    cursor: Option<([u8; 3], u32)>,
+    fullscreen: Watch,
+    /// What the page was told last, and which load of the page that was.
+    windows: Option<(u32, Vec<Rect>)>,
+    covered: (u32, bool),
+    cursor: Option<(Cursor, u32)>,
     autostart: Option<bool>,
     turbo: Option<bool>,
     warmth_at: Option<Instant>,
-    covered: bool,
+}
+
+impl Default for Keeper {
+    fn default() -> Self {
+        Keeper {
+            started: Instant::now(),
+            retry_at: HashMap::new(),
+            fullscreen: Watch::default(),
+            windows: None,
+            covered: (0, false),
+            cursor: None,
+            autostart: None,
+            turbo: None,
+            warmth_at: None,
+        }
+    }
 }
 
 impl Keeper {
@@ -65,23 +84,34 @@ impl Keeper {
         search::hide_on_blur(nook, foreground);
 
         let Some((monitor, dpi)) = window::primary_monitor() else { return };
-        let cursor = want.cursor.map(|rgb| (rgb, dpi));
-        if self.cursor != cursor {
-            guard::set_cursor(want.cursor, dpi);
-            self.cursor = cursor;
+        let chosen = want.cursor.map(|c| (c, dpi));
+        if self.cursor != chosen {
+            let media = nook.tools.media_dir();
+            guard::set_cursor(chosen.as_ref().and_then(|(c, dpi)| cursor::load(&media, c, *dpi).or_warn("own cursor")));
+            self.cursor = chosen;
         }
 
-        let apps = window::apps();
-        let fullscreen = window::fullscreen_on(&monitor, foreground, &apps);
+        let seen = window::seen();
+        let now = self.started.elapsed().as_millis() as u64;
+        match self.fullscreen.step(now, &monitor, foreground, &seen) {
+            Some(Event::Hides(by)) => warn("hidden for full screen", window::describe(by)),
+            Some(Event::Unsteady) => warn("full screen", "keeps changing, so the overlay stays for a minute"),
+            None => {}
+        }
+        let fullscreen = self.fullscreen.active();
 
-        if self.covered != fullscreen {
-            // Nobody sees the wallpaper behind a game, so it stops drawing.
+        // Nobody sees the wallpaper behind a game, so it stops drawing.
+        let covered = (nook.wallpaper.loads.load(Ordering::Acquire), fullscreen);
+        if self.covered != covered {
             emit_to(app, "wallpaper", "covered", fullscreen);
-            self.covered = fullscreen;
+            self.covered = covered;
         }
         self.keep_wallpaper(app, nook, want.wallpaper, &monitor);
 
         let overlay = self.keep(app, &nook.overlay, want.overlay);
+        let page_runs = overlay.is_some() && nook.overlay.ready.load(Ordering::Acquire);
+        // Before it is shown again, so that the notch does not appear in an outdated shape.
+        self.report_windows(app, nook, overlay.filter(|_| page_runs && !fullscreen), &seen, &monitor);
         if let Some(hwnd) = overlay {
             surface::fit(hwnd, &monitor);
             surface::show(hwnd, !fullscreen);
@@ -98,10 +128,7 @@ impl Keeper {
         }
 
         // The taskbar only goes once the page that replaces it is running.
-        let page_runs = overlay.is_some() && nook.overlay.ready.load(Ordering::Acquire);
         guard::hide_taskbar(want.replace_taskbar && page_runs);
-
-        self.report_windows(app, overlay.filter(|_| page_runs && !fullscreen), &apps, &monitor);
     }
 
     fn keep_wallpaper(&mut self, app: &AppHandle, nook: &Nook, want: bool, monitor: &PxRect) {
@@ -173,23 +200,34 @@ impl Keeper {
         Some(hwnd)
     }
 
-    fn report_windows(&mut self, app: &AppHandle, overlay: Option<isize>, apps: &[isize], monitor: &PxRect) {
+    /// Tells the overlay where the user's windows are, maximised ones included. Layers that other programs draw over
+    /// the whole screen are not windows to walk on or to make room for.
+    fn report_windows(
+        &mut self,
+        app: &AppHandle,
+        nook: &Nook,
+        overlay: Option<isize>,
+        seen: &[Seen],
+        monitor: &PxRect,
+    ) {
         let Some(overlay) = overlay else {
-            self.overlay_known = false;
+            self.windows = None;
             return;
         };
         let (origin, scale) = ((monitor.left, monitor.top), window::scale(overlay));
-        let now: Vec<Rect> = apps
-            .iter()
-            .filter(|h| !window::is_minimised(**h))
-            .filter_map(|h| window::visible_rect(*h))
+        let layer = |w: &Seen| w.role == Role::Helper && !w.maximised && w.rect.covers(monitor);
+        let rects = in_sight(seen, monitor)
+            .filter(|w| w.app && !w.hidden && !layer(w))
+            .filter_map(|w| window::visible_rect(w.id))
             .filter(|r| r.intersects(monitor))
             .map(|r| rect_to_css(&r, origin, scale))
             .collect();
-        if !self.overlay_known || now != self.windows {
-            emit_to(app, "overlay", "windows", &now);
+        let now = Some((nook.overlay.loads.load(Ordering::Acquire), rects));
+        if now != self.windows {
+            if let Some((_, rects)) = &now {
+                emit_to(app, "overlay", "windows", rects);
+            }
             self.windows = now;
-            self.overlay_known = true;
         }
     }
 }

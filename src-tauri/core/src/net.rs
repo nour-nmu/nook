@@ -12,6 +12,17 @@ pub struct Weather {
     pub place: String,
     pub temp_c: f64,
     pub code: i64,
+    pub days: Vec<Day>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Day {
+    /// `YYYY-MM-DD` at that place.
+    pub date: String,
+    pub code: i64,
+    pub min_c: f64,
+    pub max_c: f64,
 }
 
 pub struct Place {
@@ -78,13 +89,32 @@ pub fn parse_place(body: &str) -> Option<Place> {
 }
 
 pub fn forecast_url(p: &Place) -> String {
-    format!("{FORECAST_HOST}/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code", p.lat, p.lon)
+    format!(
+        "{FORECAST_HOST}/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code\
+         &daily=weather_code,temperature_2m_min,temperature_2m_max&forecast_days=5&timezone=auto",
+        p.lat, p.lon
+    )
 }
 
 pub fn parse_forecast(body: &str, place: Place) -> Option<Weather> {
     let v: Value = serde_json::from_str(body).ok()?;
     let now = &v["current"];
-    Some(Weather { place: place.name, temp_c: now["temperature_2m"].as_f64()?, code: now["weather_code"].as_i64()? })
+    let daily = &v["daily"];
+    let day = |(i, date): (usize, &Value)| {
+        Some(Day {
+            date: date.as_str()?.to_owned(),
+            code: daily["weather_code"][i].as_i64()?,
+            min_c: daily["temperature_2m_min"][i].as_f64()?,
+            max_c: daily["temperature_2m_max"][i].as_f64()?,
+        })
+    };
+    Some(Weather {
+        place: place.name,
+        temp_c: now["temperature_2m"].as_f64()?,
+        code: now["weather_code"].as_i64()?,
+        // A day with gaps is left out rather than losing the current weather.
+        days: daily["time"].as_array().into_iter().flatten().enumerate().filter_map(day).collect(),
+    })
 }
 
 #[cfg(test)]
@@ -116,8 +146,17 @@ mod tests {
     fn weather() {
         let p = parse_place(r#"{"results":[{"name":"Oslo","latitude":59.9,"longitude":10.7}]}"#).unwrap();
         assert!(forecast_url(&p).contains("latitude=59.9&longitude=10.7&"));
-        let w = parse_forecast(r#"{"current":{"temperature_2m":-3.5,"weather_code":71}}"#, p).unwrap();
-        assert_eq!(serde_json::to_value(w).unwrap(), serde_json::json!({"place":"Oslo","tempC":-3.5,"code":71}));
+        assert!(forecast_url(&p).ends_with(
+            "weather_code&daily=weather_code,temperature_2m_min,temperature_2m_max&forecast_days=5&timezone=auto"
+        ));
+        let body = r#"{"current":{"temperature_2m":-3.5,"weather_code":71},"daily":{"time":["2027-01-01","2027-01-02"],
+            "weather_code":[71,3],"temperature_2m_min":[-8,null],"temperature_2m_max":[-1.5,0]}}"#;
+        let w = parse_forecast(body, p).unwrap();
+        assert_eq!(
+            serde_json::to_value(w).unwrap(),
+            serde_json::json!({"place": "Oslo", "tempC": -3.5, "code": 71,
+                "days": [{"date": "2027-01-01", "code": 71, "minC": -8.0, "maxC": -1.5}]})
+        );
         assert!(parse_place(r#"{"generationtime_ms":0.5}"#).is_none());
     }
 }

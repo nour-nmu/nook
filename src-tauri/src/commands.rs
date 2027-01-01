@@ -7,11 +7,12 @@ use nook_core::geom::Rect;
 use nook_core::media::{Media, MediaAction};
 use nook_core::net::Weather;
 use nook_core::state::State;
+use nook_core::stats::Stats;
 use tauri::{AppHandle, WebviewWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_LWIN;
 
 use crate::log::OrWarn;
-use crate::native::{audio, input, media};
+use crate::native::{apps, audio, input, media, system};
 use crate::nook::{self, emit, emit_to, Nook};
 use crate::{lock, net};
 
@@ -27,7 +28,11 @@ pub async fn run<T: Send + 'static>(
 }
 
 #[tauri::command]
-pub async fn state_get(app: AppHandle) -> Reply<Option<State>> {
+pub async fn state_get(app: AppHandle, window: WebviewWindow) -> Reply<Option<State>> {
+    // The first thing a page asks for, right after it started to listen for events.
+    if let Some(surface) = nook::of(&app).surface(window.label()) {
+        surface.loads.fetch_add(1, Ordering::AcqRel);
+    }
     run(app, |_, nook| nook.store.get()).await
 }
 
@@ -53,11 +58,10 @@ pub async fn media_control(app: AppHandle, action: MediaAction, position_ms: Opt
 pub async fn audio_get(app: AppHandle) -> Reply<Vec<AudioSession>> {
     run(app, |_, nook| {
         let Some(mix) = audio::read().or_warn("read volumes") else { return Vec::new() };
-        let mut apps = lock(&nook.apps);
         let master =
             AudioSession { id: MASTER.into(), name: "Volume".into(), icon: None, volume: mix.volume, muted: mix.muted };
         let sessions = mix.groups.into_iter().map(|g| {
-            let (name, icon) = if g.id == SYSTEM { ("System sounds".into(), None) } else { apps.look(&g.path) };
+            let (name, icon) = if g.id == SYSTEM { ("System sounds".into(), None) } else { nook.looks.get(&g.path) };
             AudioSession { id: g.id, name, icon, volume: g.volume, muted: g.muted }
         });
         std::iter::once(master).chain(sessions).collect()
@@ -76,11 +80,8 @@ pub async fn audio_set(app: AppHandle, id: String, volume: f32, muted: bool) -> 
 #[tauri::command]
 pub async fn apps_get(app: AppHandle) -> Reply<Vec<App>> {
     run(app, |_, nook| {
-        let pinned = nook.store.settings().pinned;
-        let mut apps = lock(&nook.apps);
-        apps.retry_missing_icons();
-        apps.refresh(&pinned, nook.foreground());
-        apps.list.clone()
+        nook.looks.retry_missing_icons();
+        apps::refresh(nook)
     })
     .await
 }
@@ -123,6 +124,11 @@ pub async fn lyrics_get(app: AppHandle, artist: String, title: String, duration_
 #[tauri::command]
 pub async fn weather_get(app: AppHandle, city: String) -> Reply<Option<Weather>> {
     run(app, move |_, _| net::weather(&city)).await
+}
+
+#[tauri::command]
+pub async fn stats_get(app: AppHandle) -> Reply<Stats> {
+    run(app, |_, nook| system::stats(&mut lock(&nook.tools.cpu)).map_err(|e| e.to_string())).await?
 }
 
 #[tauri::command(async)]

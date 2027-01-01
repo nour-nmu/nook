@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { createBrain } from '../cat/brain';
 import { CAT_H, CAT_W, drawCat } from '../cat/sprites';
+import { frames } from '../core/frames';
 import { cursor, state, windows } from '../core/store';
 import type { Rect } from '../core/types';
-
-const FRAME_MS = 1000 / 30;
 
 function dockRect(): Rect | null {
   const box = document.querySelector('.dock')?.getBoundingClientRect();
@@ -27,25 +26,19 @@ export function Cat({ floor }: { floor: number }) {
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
-    let frame = 0, last = performance.now();
-    const loop = (t: number) => {
-      frame = requestAnimationFrame(loop);
-      const dt = t - last;
-      if (dt < FRAME_MS - 2 || !wrap.current) return;
-      last = t;
+    return frames((dt, t) => {
+      if (!wrap.current) return;
       const { cat } = state.peek();
       const dock = dockRect();
       const s = brain.current.step(dt, {
         floorY: innerHeight - floor, width: innerWidth, mode: cat.mode, mouse: cursor.current,
         ledges: dock ? [dock, ...windows.peek()] : windows.peek(), catW: CAT_W * scale, catH: CAT_H * scale,
       });
-      wrap.current.style.left = `${Math.round(s.x)}px`;
-      wrap.current.style.top = `${Math.round(s.y)}px`;
+      // A transform moves on the graphics card, without laying out the page again.
+      wrap.current.style.transform = `translate3d(${Math.round(s.x * devicePixelRatio) / devicePixelRatio}px, ${Math.round(s.y)}px, 0)`;
       ctx.clearRect(0, 0, CAT_W * scale, CAT_H * scale);
       drawCat(ctx, cat.breed, s.pose, t, s.facing, scale);
-    };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
+    });
   }, [scale, floor]);
 
   return (

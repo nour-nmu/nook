@@ -15,16 +15,16 @@ const go = (page: Page, tab: string) => page.locator('.tabs').getByRole('button'
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('nook-state') ?? '{}'));
 const closeApp = (page: Page) => page.getByRole('button', { name: 'Close', exact: true }).click();
 const openNotch = async (page: Page, tab?: string) => {
-  await page.mouse.move(720, 4);
+  await page.mouse.move(720, 2);
   await expect(page.locator('.notch.open')).toBeVisible();
   if (tab) await page.locator('.notch nav').getByRole('button', { name: tab, exact: true }).click();
 };
 
-test('a look changes scene, material, weather, cursor and cat, and survives a reload', async ({ page }) => {
+test('a look changes scene, material, weather and cat, leaves the cursor alone, and survives a reload', async ({ page }) => {
   await go(page, 'Looks');
   await page.locator('.look').filter({ hasText: 'Crimson wood' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-material', 'midnight');
-  expect(await saved(page)).toMatchObject({ scene: 'crimson-wood', effect: 'calm', cursor: '#ff4f8b', cat: { breed: 'black' } });
+  expect(await saved(page)).toMatchObject({ scene: 'crimson-wood', effect: 'calm', cursor: null, cat: { breed: 'black' } });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-material', 'midnight');
 });
@@ -244,4 +244,125 @@ test('every part has its own switch', async ({ page }) => {
     await main(page).getByRole('switch', { name: label, exact: true }).uncheck();
     await expect(page.locator(sel)).toHaveCount(0);
   }
+});
+
+test('the music bar makes room for a window under it and never takes its clicks', async ({ page }) => {
+  const notch = page.locator('.notch');
+  await expect(notch).toHaveClass(/live/);
+  await page.getByRole('button', { name: 'Maximise' }).click();
+  await expect(notch).toHaveClass(/slim/);
+  await expect.poll(async () => (await notch.boundingBox())!.height).toBeLessThan(5);
+  await expect(notch).not.toHaveAttribute('data-hit');
+  // Passing over the edge does nothing, resting on it opens the notch.
+  await page.mouse.move(720, 2);
+  await page.mouse.move(720, 60);
+  await page.waitForTimeout(600);
+  await expect(page.locator('.notch.open')).toHaveCount(0);
+  await openNotch(page);
+  await page.mouse.move(720, 700);
+  await expect(notch).toHaveClass(/slim/);
+  await page.getByRole('button', { name: 'Maximise' }).click();
+  await expect(notch).toHaveClass(/live/);
+});
+
+test('the notch can hide from windows, stay, or wait for a click', async ({ page }) => {
+  await go(page, 'Settings');
+  const set = (group: string, name: string) => main(page).getByRole('group', { name: group }).getByRole('button', { name }).click();
+  await set('When a window is under it', 'Stay');
+  await page.getByRole('button', { name: 'Maximise' }).click();
+  await expect(page.locator('.notch')).toHaveClass(/live/);
+  await set('When a window is under it', 'Hide');
+  await expect(page.locator('.notch')).toHaveClass(/gone/);
+  await page.getByRole('button', { name: 'Maximise' }).click();
+  await set('Opens when I', 'Click it');
+  await page.mouse.move(720, 2);
+  await page.waitForTimeout(600);
+  await expect(page.locator('.notch.open')).toHaveCount(0);
+  await page.mouse.click(720, 4);
+  await expect(page.locator('.notch.open')).toBeVisible();
+});
+
+const picture = (page: Page) => page.evaluate(() => {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 360;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#103040'; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = '#ff2040'; g.fillRect(200, 100, 200, 160);
+  return c.toDataURL('image/png').split(',')[1];
+}).then((data) => Buffer.from(data, 'base64'));
+
+test('my own picture becomes the wallpaper, colours the theme and can be deleted', async ({ page }) => {
+  await go(page, 'Looks');
+  await page.getByLabel(/^Use my own ?Picture/).setInputFiles({ name: 'beach.png', mimeType: 'image/png', buffer: await picture(page) });
+  await expect(page.locator('.wallpaper .scene.ready img')).toBeVisible();
+  const s = await saved(page);
+  expect(s).toMatchObject({ look: null, own: [{ name: 'beach', kind: 'image' }], scene: s.own[0].id });
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toMatch(/^#[d-f]/);
+  await page.getByRole('button', { name: 'Delete beach' }).click();
+  expect(await saved(page)).toMatchObject({ own: [], scene: 'lantern-lake' });
+  await expect(page.locator('.wallpaper .scene.ready canvas')).toBeVisible();
+});
+
+test('a file that is not a picture is refused with a reason', async ({ page }) => {
+  await go(page, 'Looks');
+  await page.getByLabel(/^Use my own ?Picture/).setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') });
+  await expect(page.getByRole('alert')).toContainText('JPG, PNG');
+  expect((await saved(page)).own).toEqual([]);
+});
+
+test('the cursor is mine until I pick a shape or a file, and comes back', async ({ page }) => {
+  await go(page, 'Looks');
+  expect((await saved(page)).cursor).toBeNull();
+  await page.getByRole('button', { name: 'Paw cursor' }).click();
+  await expect(page.getByRole('button', { name: 'Paw cursor' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await saved(page)).cursor).toMatchObject({ shape: 'paw', size: 32, file: expect.stringMatching(/\.png$/) });
+  await page.getByRole('button', { name: 'Huge' }).click();
+  await page.getByLabel('Use my own file').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: await picture(page) });
+  await page.getByRole('button', { name: 'The middle' }).click();
+  expect((await saved(page)).cursor).toMatchObject({ size: 72, hotX: 0.5, hotY: 0.5 });
+  await page.getByRole('button', { name: 'My Windows cursor' }).click();
+  expect((await saved(page)).cursor).toBeNull();
+});
+
+test('style settings reach the desktop', async ({ page }) => {
+  await go(page, 'Looks');
+  await page.getByRole('slider', { name: 'Widget corners' }).fill('4');
+  await page.getByRole('slider', { name: 'Darken the wallpaper' }).fill('40');
+  await page.getByRole('switch', { name: 'Lock my widgets' }).check();
+  await expect(page.locator('[data-widget=clock]')).toHaveCSS('border-radius', '4px');
+  await expect(page.locator('.wallpaper .dim')).toHaveCSS('opacity', '0.4');
+  await expect(page.locator('.widget .remove')).toHaveCount(0);
+  await go(page, 'Settings');
+  await main(page).getByRole('group', { name: 'Clock' }).getByRole('button', { name: '12 hours' }).click();
+  expect(await saved(page)).toMatchObject({ style: { radius: 4, dim: 0.4, locked: true, hour12: true } });
+});
+
+test('every widget can be placed, and a widget changes size where it stands', async ({ page }) => {
+  await go(page, 'Widgets');
+  for (const button of await page.locator('.cover-all[aria-pressed=false]').all().then((l) => Promise.all(l.map((b) => b.getAttribute('aria-label'))))) {
+    await page.getByRole('button', { name: button!, exact: true }).and(page.locator('.cover-all')).click();
+  }
+  await expect(page.locator('[data-widget]')).toHaveCount(20);
+  await closeApp(page);
+  const clock = page.locator('[data-widget=moon]');
+  const before = (await clock.boundingBox())!;
+  await clock.hover({ position: { x: 20, y: 12 } });
+  await clock.getByRole('button', { name: 'Change the size of Moon' }).click();
+  await expect.poll(async () => Math.round(((await clock.boundingBox())!.width / before.width) * 100)).toBe(125);
+});
+
+test('the sticky note keeps what is written on it', async ({ page }) => {
+  await go(page, 'Widgets');
+  await page.getByRole('button', { name: 'Sticky note', exact: true }).click();
+  await closeApp(page);
+  await page.locator('[data-widget=note] textarea').fill('call mum');
+  await expect.poll(async () => (await saved(page)).note).toBe('call mum');
+});
+
+test('starting with Windows is the first switch in Settings', async ({ page }) => {
+  await go(page, 'Settings');
+  const first = main(page).getByRole('switch').first();
+  await expect(first).toHaveAccessibleName(/Start Nook with Windows/);
+  await first.check();
+  expect((await saved(page)).parts.autostart).toBe(true);
 });

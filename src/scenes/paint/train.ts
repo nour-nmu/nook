@@ -1,5 +1,5 @@
 import { clamp, fbm, lerp, noise, smooth } from '../noise';
-import { bloom, canvas, fade, fillBelow, fillGradient, finish, glow, layerOf, mist, ridge, shade, stars, type Ctx, type Stage } from '../kit';
+import { bloom, canvas, fade, fillBelow, fillGradient, finish, glow, layerOf, mist, ridge, shade, stars, type Ctx, type Stage, type Surface } from '../kit';
 import { wisps } from '../clouds';
 import { pineRow } from '../trees';
 
@@ -143,7 +143,7 @@ function landscape(s: Stage): void {
 }
 
 /** Beads of water that show the view upside down, and the trails some leave. */
-function droplets(s: Stage, view: HTMLCanvasElement, x: number, y: number, w: number, h: number): void {
+export function droplets(s: Stage, view: Surface, x: number, y: number, w: number, h: number): void {
   const { g, u, rand } = s, [tiny, tg] = canvas(96, 54);
   tg.translate(0, 54); tg.scale(1, -1);
   tg.drawImage(view, x, y, w, h, 0, 0, 96, 54);
@@ -220,7 +220,7 @@ function lamp(c: Ctx, x: number, y: number, k: number): void {
   c.restore();
 }
 
-function cup(s: Stage, x: number, y: number, k: number): void {
+export function cup(s: Stage, x: number, y: number, k: number): void {
   const c = s.g;
   c.save();
   c.translate(x, y);
@@ -243,7 +243,7 @@ function cup(s: Stage, x: number, y: number, k: number): void {
   }
 }
 
-function book(c: Ctx, x: number, y: number, k: number): void {
+export function book(c: Ctx, x: number, y: number, k: number): void {
   c.save();
   c.translate(x, y);
   c.scale(k, k * 0.42);
