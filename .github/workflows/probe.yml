@@ -35,7 +35,7 @@ jobs:
           $script:seen = 0; & $logs | Out-Null
           $n = 0
           foreach ($how in @(@('setwp', '--file', $mine), @('setwp', '--file', "$mine\index.html", '--monitor', '1'), @('setwp', '--file', $lib[0].FullName))) {
-            $n++; "LIVELY try $n"; $r = & $lively.FullName @how 2>&1 | Out-String; "LIVELY said $r code $LASTEXITCODE"; Start-Sleep 12; & $logs; Look "2-try-$n"
+            $n++; "LIVELY try $n"; $q = Start-Process $lively.FullName -ArgumentList ($how | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru; Start-Sleep 14; "LIVELY second copy ended: $($q.HasExited)"; & $logs; Look "2-try-$n"
           }
           Get-Content "$env:LOCALAPPDATA/Lively Wallpaper/WallpaperLayout.json" | ForEach-Object { "LLOG layout $_" }
           Start-Process (Get-ChildItem setup -Recurse -Filter *.exe)[0].FullName -ArgumentList '/S' -Wait
