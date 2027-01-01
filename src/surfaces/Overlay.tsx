@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { backend, isTauri } from '../core/backend';
 import { doc } from '../core/docs';
 import * as focus from '../core/focus';
-import { now, patch, state, update } from '../core/store';
+import { covered, now, patch, ring, state, update } from '../core/store';
 import { UpdatePopup } from '../ui/Update';
 import { useHitRects } from '../ui/hits';
 import { Cat } from './Cat';
@@ -48,6 +48,8 @@ export function Overlay() {
   }, [notice]);
 
   const toggleQuick = () => setQuick(!quick);
+  // Over a film or game there is only the notch, or nothing but somebody who calls.
+  if (covered.value) return <div class="layer overlay">{parts.notch && (parts.games || ring.value) && <Notch notice={notice} onQuick={toggleQuick} />}{quick && <QuickPanel onClose={() => setQuick(false)} />}</div>;
   return (
     <div class="layer overlay" style={{ '--tray': `${tray}px` }}>
       {parts.notch && <Notch notice={notice} onQuick={toggleQuick} />}

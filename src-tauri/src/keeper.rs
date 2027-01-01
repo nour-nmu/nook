@@ -22,8 +22,11 @@ const RETRY: Duration = Duration::from_secs(2);
 const WARMTH_REFRESH: Duration = Duration::from_secs(10);
 
 /// Every webview shares one browser process and so must use the same arguments. Occlusion detection would freeze the
-/// wallpaper, because Windows considers a window behind the desktop icons covered.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
+/// wallpaper, because Windows considers a window behind the desktop icons covered. All pages are Nook's own, so they
+/// share one renderer process instead of having one each and a spare, which saves most of the memory.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,\
+     CalculateNativeWinOcclusion,SpareRendererForSitePerProcess \
+     --process-per-site --renderer-process-limit=1";
 
 /// Shown until the page has painted.
 pub const DUSK: Color = Color(24, 22, 44, 255);
@@ -34,7 +37,9 @@ pub struct Keeper {
     fullscreen: Watch,
     /// What the page was told last, and which load of the page that was.
     windows: Option<(u32, Vec<Rect>)>,
-    covered: (u32, bool),
+    covered: ([u32; 2], bool),
+    /// Whether the overlay lay over a full-screen app, and whether a call rang.
+    over: (bool, bool),
     cursor: Option<(Cursor, u32)>,
     autostart: Option<bool>,
     turbo: Option<bool>,
@@ -48,7 +53,8 @@ impl Default for Keeper {
             retry_at: HashMap::new(),
             fullscreen: Watch::default(),
             windows: None,
-            covered: (0, false),
+            covered: ([0; 2], false),
+            over: (false, false),
             cursor: None,
             autostart: None,
             turbo: None,
@@ -101,9 +107,11 @@ impl Keeper {
         let fullscreen = self.fullscreen.active();
 
         // Nobody sees the wallpaper behind a game, so it stops drawing.
-        let covered = (nook.wallpaper.loads.load(Ordering::Acquire), fullscreen);
+        let loads = [&nook.wallpaper, &nook.overlay].map(|s| s.loads.load(Ordering::Acquire));
+        let covered = (loads, fullscreen);
         if self.covered != covered {
             emit_to(app, "wallpaper", "covered", fullscreen);
+            emit_to(app, "overlay", "covered", fullscreen);
             self.covered = covered;
         }
         self.keep_wallpaper(app, nook, want.wallpaper, &monitor);
@@ -114,7 +122,14 @@ impl Keeper {
         self.report_windows(app, nook, overlay.filter(|_| page_runs && !fullscreen), &seen, &monitor);
         if let Some(hwnd) = overlay {
             surface::fit(hwnd, &monitor);
-            surface::show(hwnd, !fullscreen);
+            // Over a film or game the page draws nothing but the notch, or only somebody who calls.
+            let rings = lock(&nook.tools.ring).is_some();
+            surface::show(hwnd, !fullscreen || want.games || rings);
+            let over = (fullscreen && want.games, rings);
+            if self.over != over && (over.0 || over.1) {
+                surface::keep_on_top(hwnd);
+            }
+            self.over = over;
         }
 
         if let Some(hwnd) = self.keep(app, &nook.desktop, want.desktop) {

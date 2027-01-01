@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { createBrain } from '../cat/brain';
-import { CAT_H, CAT_W, drawCat } from '../cat/sprites';
+import { CAT_H, CAT_W, catFrame, drawCat } from '../cat/sprites';
 import { frames } from '../core/frames';
 import { cursor, state, windows } from '../core/store';
 import type { Rect } from '../core/types';
+
+/** A cat that stays where it is only blinks and breathes. */
+const REST_MS = 90;
 
 function dockRect(): Rect | null {
   const box = document.querySelector('.dock')?.getBoundingClientRect();
@@ -26,8 +29,9 @@ export function Cat({ floor }: { floor: number }) {
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
+    let before = '', drawn = '';
     return frames((dt, t) => {
-      if (!wrap.current) return;
+      if (!wrap.current) return REST_MS;
       const { cat } = state.peek();
       const dock = dockRect();
       const s = brain.current.step(dt, {
@@ -36,8 +40,16 @@ export function Cat({ floor }: { floor: number }) {
       });
       // A transform moves on the graphics card, without laying out the page again.
       wrap.current.style.transform = `translate3d(${Math.round(s.x * devicePixelRatio) / devicePixelRatio}px, ${Math.round(s.y)}px, 0)`;
-      ctx.clearRect(0, 0, CAT_W * scale, CAT_H * scale);
-      drawCat(ctx, cat.breed, s.pose, t, s.facing, scale);
+      // The drawing changes a few times a second, its place on every frame.
+      const look = `${cat.breed} ${s.pose} ${catFrame(s.pose, t)} ${s.facing}`;
+      if (look !== drawn) {
+        ctx.clearRect(0, 0, CAT_W * scale, CAT_H * scale);
+        drawCat(ctx, cat.breed, s.pose, t, s.facing, scale);
+        drawn = look;
+      }
+      const at = `${s.pose} ${s.x} ${s.y}`, still = at === before;
+      before = at;
+      return still ? REST_MS : undefined;
     });
   }, [scale, floor]);
 

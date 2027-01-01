@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod assets;
 pub mod audio;
+pub mod calls;
 pub mod clips;
 pub mod cursor;
 pub mod docs;

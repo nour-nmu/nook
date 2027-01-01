@@ -22,6 +22,10 @@ pub struct Settings {
     pub pinned: Vec<String>,
     pub clipboard: bool,
     pub messages: bool,
+    pub calls: bool,
+    pub notch: bool,
+    /// The notch stays over full-screen apps.
+    pub games: bool,
     pub search: bool,
     pub turbo: bool,
     /// Look for new versions by itself.
@@ -56,6 +60,9 @@ impl Settings {
             pinned: strings(state.get("pinned")),
             clipboard: part("clipboard", true),
             messages: part("messages", false),
+            calls: part("calls", true),
+            notch: part("notch", true),
+            games: part("notch", true) && part("games", true),
             search: part("search", true),
             updates: part("updates", true),
             turbo: state.get("turbo").and_then(Value::as_bool).unwrap_or(false),

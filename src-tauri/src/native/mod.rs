@@ -2,6 +2,7 @@
 pub mod apps;
 pub mod audio;
 pub mod autostart;
+pub mod backdrop;
 pub mod com;
 pub mod cursor;
 pub mod desktop;
@@ -16,4 +17,5 @@ pub mod registry;
 pub mod surface;
 pub mod system;
 pub mod taskbar;
+pub mod uia;
 pub mod window;

@@ -7,8 +7,11 @@ Make your Windows desktop feel like yours. Pick a look, and the wallpaper, widge
 ## What it does
 
 - **Looks:** 22 looks to mix with 22 painted wallpapers, 9 materials, and rain, snow, fog, dust, fireflies, petals, leaves, meteors or bubbles.
-- **Your own:** any picture or video as wallpaper, any picture, `.cur` or `.ani` as cursor, or one of 8 cursor shapes in any colour. Accent, font, corners, see-through, blur and dimming are yours too. Your Windows cursor stays unless you pick another.
+- **Your own:** use only the widgets and keep the wallpaper from Windows or another live wallpaper app, or any picture or video as wallpaper, any picture, `.cur` or `.ani` as cursor, or one of 8 cursor shapes in any colour. Accent, font, corners, see-through, blur and dimming are yours too. Your Windows cursor stays unless you pick another.
 - **Notch:** move the mouse to the top of the screen for music with live lyrics, a volume for every app, a timer, tasks, the clipboard, a file shelf and shortcuts. Over a window it shrinks to a thin line that never takes clicks; rest the mouse on it to open it.
+- **In games:** the notch also works over games and full-screen apps, with the mouse or **Ctrl + Alt + N**. Games in exclusive full screen cannot be drawn over; choose "borderless" in the game.
+- **Calls:** accept or decline Discord and WhatsApp calls in the notch. In a Discord call it shows the voice channel, with Mute, Deafen and Leave. The apps have to be in English.
+- **Sound devices:** choose the speaker and the microphone under Volume.
 - **Quick settings:** sound, brightness, night light and power, from the button in the notch.
 - **Dock:** optional and off at first, so your own taskbar stays as it is. Turn it on in Settings. It can also replace the Windows taskbar.
 - **Widgets:** 20 of them, in four sizes: clock, round clock, calendar, weather, music, today, sticky note, focus timer, this PC, world clock, year, quick launch, kind words, breathe, your cat, water, habits, moon, countdown and photos.

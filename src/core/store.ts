@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { backend } from './backend';
 import { defaultState, hydrate } from './looks';
-import type { App, Call, Clip, Download, MainTab, Media, Message, Rect, State, Update } from './types';
+import type { App, Call, Clip, Download, MainTab, Media, Message, Rect, Ring, State, Update } from './types';
 
 export const state = signal<State>(hydrate(null));
 export const media = signal<Media | null>(null);
@@ -13,11 +13,15 @@ export const cursor: { current: { x: number; y: number } | null } = { current: n
 /** Ticks once a second, aligned to the clock. */
 export const now = signal(Date.now());
 export const minute = computed(() => Math.floor(now.value / 60_000));
-/** True while a full-screen app hides the wallpaper. */
+/** True while another app fills the screen. */
 export const covered = signal(false);
 export const clips = signal<Clip[]>([]);
 export const downloads = signal<Download[]>([]);
 export const call = signal<Call | null>(null);
+/** How often the notch's shortcut was pressed. */
+export const notchPresses = signal(0);
+/** Somebody who calls right now. */
+export const ring = signal<Ring | null>(null);
 export const update = signal<Update | null>(null);
 /** The last few notifications, newest first. Kept in memory only. */
 export const messages = signal<Message[]>([]);
@@ -46,6 +50,8 @@ export async function startStore(): Promise<void> {
   b.on('downloads', (d) => { downloads.value = d; });
   b.on('update', (u) => { update.value = u; });
   b.on('call', (c) => { call.value = c; });
+  b.on('notch-toggle', () => { notchPresses.value++; });
+  b.on('ring', (r) => { ring.value = r; });
   b.on('message', (m) => { messages.value = [m, ...messages.value].slice(0, 12); });
 
   const saved = await b.stateGet();
@@ -58,6 +64,7 @@ export async function startStore(): Promise<void> {
   void optional(b.clipsGet(), (c) => { clips.value = c; });
   void optional(b.downloadsGet(), (d) => { downloads.value = d; });
   void optional(b.updateGet(), (u) => { update.value = u; });
+  void optional(b.ringGet(), (r) => { ring.value = r; });
   void optional(b.callGet(), (c) => { call.value = c; });
 
   const tick = () => {

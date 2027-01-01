@@ -4,13 +4,14 @@ import * as focus from '../core/focus';
 import { nextLook, applyLook } from '../core/looks';
 import { artColor, lyric, position } from '../core/music';
 import { doc } from '../core/docs';
-import { call, cursor, media, messages, now, patch, state, windows } from '../core/store';
+import { call, covered, cursor, media, messages, notchPresses, now, patch, ring, state, windows } from '../core/store';
 import { clockText, trackTime } from '../core/time';
-import type { AudioSession, Hit } from '../core/types';
+import type { AudioSession, Device, Devices, Hit } from '../core/types';
 import { ClipList } from '../tools/Tools';
 import { addTask, AddField, Chip, Controls, feedCat, Progress, TaskList } from '../ui/bits';
 import { Dots } from '../ui/Dots';
 import { Icon, type IconName } from '../ui/Icon';
+import { CallTab, RingView } from './CallViews';
 import { KIND_ICON } from './Search';
 
 type NotchTab = 'phone' | 'music' | 'volume' | 'timer' | 'tasks' | 'clip' | 'folder' | 'grid';
@@ -37,6 +38,34 @@ function MusicTab() {
   );
 }
 
+/** One choice, opened in place: a list that hung over the edge would close the notch. */
+function DevicePick({ label, icon, list, onPick }: { label: string; icon: IconName; list: Device[]; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const used = list.find((d) => d.used);
+  return (
+    <div class="n-device">
+      <button aria-expanded={open} aria-label={`${label}: ${used?.name ?? 'none'}`} onClick={() => setOpen(!open)}><Icon name={icon} size={16} /><span>{used?.name ?? `No ${label.toLowerCase()}`}</span><i class={open ? 'up' : ''}>⌄</i></button>
+      {open && <ul>{list.map((d) => <li key={d.id}><button class={d.used ? 'on' : ''} aria-pressed={d.used} onClick={() => { onPick(d.id); setOpen(false); }}>{d.name}</button></li>)}</ul>}
+    </div>
+  );
+}
+
+function DevicePicks() {
+  const [devices, setDevices] = useState<Devices | null>(null);
+  const [error, setError] = useState('');
+  const load = () => { backend().devicesGet().then(setDevices, console.warn); };
+  useEffect(() => { load(); const timer = setInterval(load, 3000); return () => clearInterval(timer); }, []);
+  const pick = (id: string) => { setError(''); backend().deviceUse(id).catch((e) => setError(String(e))).finally(load); };
+  if (!devices) return null;
+  return (
+    <div class="n-devices">
+      <DevicePick label="Speaker" icon="volume" list={devices.outputs} onPick={pick} />
+      <DevicePick label="Microphone" icon="mic" list={devices.inputs} onPick={pick} />
+      {error && <p class="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function VolumeTab() {
   const [list, setList] = useState<AudioSession[]>([]);
   const busy = useRef(false);
@@ -51,6 +80,8 @@ function VolumeTab() {
     void backend().audioSet(s.id, volume, muted);
   };
   return (
+    <>
+    <DevicePicks />
     <div class="n-volume" onPointerDown={() => { busy.current = true; }} onPointerUp={() => { busy.current = false; }}>
       {list.map((s) => (
         <div key={s.id} class={s.muted ? 'muted' : ''}>
@@ -64,6 +95,7 @@ function VolumeTab() {
         </div>
       ))}
     </div>
+    </>
   );
 }
 
@@ -89,12 +121,6 @@ function ShelfTab() {
     <button class="ghost tiny" aria-label={`Take ${h.name} off the shelf`} onClick={() => save(value.value.filter((p) => p !== h.path))}><Icon name="close" size={11} /></button></div>)}</div>;
 }
 
-function CallTab() {
-  const c = call.value;
-  if (!c) return <p class="empty">No call right now.</p>;
-  return <div class="n-call"><Dots text={clockText(now.value - c.since)} height={26} /><b>{c.app}</b><Chip onClick={() => { void backend().callAction('mute'); }}>Mute</Chip><Chip onClick={() => { void backend().callAction('deafen'); }}>Deafen</Chip></div>;
-}
-
 function GridTab() {
   const items: [string, IconName, () => void][] = [
     ['Feed cat', 'heart', feedCat],
@@ -116,6 +142,15 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
   const [height, setHeight] = useState(0);
 
   // The host stops sending pointer events once the mouse is off the notch, so leaving is judged from its cursor feed.
+  // Opened by its shortcut it also stays while the mouse is somewhere else, until the mouse has been on it.
+  const held = useRef(false);
+  const presses = useRef(notchPresses.value);
+  useEffect(() => {
+    if (presses.current === notchPresses.value) return;
+    presses.current = notchPresses.value;
+    held.current = !open;
+    setOpen(!open);
+  }, [notchPresses.value]);
   useEffect(() => {
     if (!open) return;
     let outside = 0;
@@ -123,7 +158,8 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
       const c = cursor.current, box = ref.current?.getBoundingClientRect();
       if (!c || !box) return;
       const inside = c.x >= box.left - MARGIN && c.x <= box.right + MARGIN && c.y <= box.bottom + MARGIN;
-      outside = inside ? 0 : outside + 1;
+      if (inside) held.current = false;
+      outside = inside || held.current ? 0 : outside + 1;
       if (outside >= 3) { (document.activeElement as HTMLElement | null)?.blur(); setOpen(false); }
     }, 100);
     return () => clearInterval(timer);
@@ -131,9 +167,10 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
 
   const { notchOver, notchOpens } = state.value.style;
   const left = (innerWidth - PILL.w) / 2;
-  const over = notchOver !== 'full' && windows.value.some((w) => w.x < left + PILL.w && w.x + w.w > left && w.y < PILL.h && w.y + w.h > 0);
+  const over = covered.value || notchOver !== 'full' && windows.value.some((w) => w.x < left + PILL.w && w.x + w.w > left && w.y < PILL.h && w.y + w.h > 0);
   // Over a window the closed notch never takes the mouse, so what is under it stays clickable. Resting on the edge opens it.
-  const quiet = over && !open;
+  const rings = ring.value !== null;
+  const quiet = over && !open && !rings;
   useEffect(() => {
     if (!quiet || notchOver === 'hide') return;
     let since = 0;
@@ -167,6 +204,7 @@ export function Notch({ notice, onQuick }: { notice: string | null; onQuick: () 
       : m?.playing ? <>{m.art && <img src={m.art} alt="" />}<span>{lyric.value?.now ?? m.title}</span><i class="bars"><i /><i /><i /></i></>
         : null;
 
+  if (rings) return <div ref={ref} data-hit class="notch ring"><RingView /></div>;
   return (
     <div ref={ref} data-hit={quiet ? undefined : true} class={`notch ${open ? 'open' : pill ? 'live' : quiet ? (notchOver === 'hide' ? 'gone' : 'slim') : ''}`} style={{ '--glow': glow, height: open && height ? `${height}px` : undefined }}
       onPointerEnter={() => { if (!quiet && notchOpens === 'hover') setOpen(true); }} onClick={() => { if (!quiet) setOpen(true); }}>

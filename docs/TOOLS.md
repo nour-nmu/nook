@@ -19,12 +19,14 @@ Extends `ARCHITECTURE.md` with the same conventions. Types are in `src/core/type
 | `open_settings` | `page: SettingsPage` | opens the matching ms-settings page from a fixed list |
 | `power` | `action: PowerAction` | the UI confirms restart and shutdown first |
 | `record_toggle` | | Win+Alt+R (Xbox Game Bar) |
-| `call_get` / `call_action` | / `action: 'mute' \| 'deafen'` | `Call \| null` when Discord has an active capture session; actions use Discord's own shortcut after focusing it, then restore focus |
+| `call_get` / `ring_get` | | `Call \| null`, `Ring \| null`. Read from the buttons in the windows of Discord and WhatsApp (English names only), and only while the app makes a sound, uses the microphone or shows a notification |
+| `call_action` | `action: 'mute' \| 'deafen' \| 'leave' \| 'accept' \| 'decline'` | Presses the app's own button. Mute and deafen fall back to Discord's shortcut. Rejects with a sentence when there is no such button |
+| `devices_get` / `device_use` | / `id` | `Devices`; makes a speaker or microphone the default for everything, calls included |
 | `junk_scan` / `junk_clean` | / `ids` | `Junk[]`: user temp, thumbnail cache, crash dumps, recycle bin / bytes freed |
 | `drives_get` / `usage_scan` | / `path` | `Drive[]` / 40 largest children of a folder |
 | `installed_get` / `uninstall` | / `id` | from the Uninstall registry keys / starts that app's own uninstaller, with its own prompts |
 
-Events: `covered: boolean` (wallpaper only, while a full-screen app hides it), `clips: Clip[]`, `downloads: Download[]`, `message: Message`, `call: Call | null`, `guard: { site: string }`,
+Events: `covered: boolean` (wallpaper and overlay, while another app fills the screen), `ring: Ring | null`, `notch-toggle` (overlay, Ctrl+Alt+N), `clips: Clip[]`, `downloads: Download[]`, `message: Message`, `call: Call | null`, `guard: { site: string }`,
 `shelf-drop: string[]` (paths dropped on the overlay window). Broadcast to all windows.
 
 - **Search window:** label `search`, 720x480, frameless, transparent, always on top, centred in the top third, hidden until

@@ -2,17 +2,18 @@
 use std::sync::atomic::Ordering;
 
 use nook_core::apps::App;
-use nook_core::audio::{AudioSession, MASTER, SYSTEM};
+use nook_core::audio::{AudioSession, Devices, MASTER, SYSTEM};
 use nook_core::geom::Rect;
 use nook_core::media::{Media, MediaAction};
 use nook_core::net::Weather;
 use nook_core::state::State;
 use nook_core::stats::Stats;
+use tauri::ipc::Response;
 use tauri::{AppHandle, WebviewWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_LWIN;
 
-use crate::log::OrWarn;
-use crate::native::{apps, audio, input, media, system};
+use crate::log::{warn, OrWarn};
+use crate::native::{apps, audio, backdrop, input, media, system};
 use crate::nook::{self, emit, emit_to, Nook};
 use crate::{lock, net};
 
@@ -78,6 +79,22 @@ pub async fn audio_set(app: AppHandle, id: String, volume: f32, muted: bool) -> 
 }
 
 #[tauri::command]
+pub async fn devices_get(app: AppHandle) -> Reply<Devices> {
+    run(app, |_, _| audio::devices().or_warn("list sound devices").unwrap_or_default()).await
+}
+
+#[tauri::command]
+pub async fn device_use(app: AppHandle, id: String) -> Reply<()> {
+    run(app, move |_, _| {
+        audio::use_device(&id).map_err(|e| {
+            warn("choose sound device", e);
+            "Windows did not switch to it".to_owned()
+        })
+    })
+    .await?
+}
+
+#[tauri::command]
 pub async fn apps_get(app: AppHandle) -> Reply<Vec<App>> {
     run(app, |_, nook| {
         nook.looks.retry_missing_icons();
@@ -129,6 +146,12 @@ pub async fn weather_get(app: AppHandle, city: String) -> Reply<Option<Weather>>
 #[tauri::command]
 pub async fn stats_get(app: AppHandle) -> Reply<Stats> {
     run(app, |_, nook| system::stats(&mut lock(&nook.tools.cpu)).map_err(|e| e.to_string())).await?
+}
+
+/// The picture Windows itself shows behind the icons, as the bytes of an image file. Empty for a live wallpaper.
+#[tauri::command]
+pub async fn desk_get(app: AppHandle) -> Reply<Response> {
+    run(app, |_, nook| backdrop::current(&nook.tools.roaming()).bytes().map(Response::new)).await?
 }
 
 #[tauri::command(async)]

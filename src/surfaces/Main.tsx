@@ -17,7 +17,7 @@ import { Boost } from '../tools/Boost';
 import { Tools } from '../tools/Tools';
 import { WIDGET_INFO } from '../widgets';
 import { placeOf } from '../widgets/extra';
-import { LookCard, Looks } from './Looks';
+import { noWallpaper, LookCard, Looks } from './Looks';
 
 const TABS: Record<MainTab, string> = { home: 'Home', space: 'Space', focus: 'Focus', cat: 'Cat', widgets: 'Widgets', looks: 'Looks', tools: 'Tools', boost: 'Boost', settings: 'Settings' };
 
@@ -74,6 +74,7 @@ function CatTab() {
           <button key={b} class={cat.breed === b ? 'on' : ''} aria-pressed={cat.breed === b} title={BREED_NAMES[b]} aria-label={BREED_NAMES[b]} onClick={() => set({ breed: b })}><CatSprite breed={b} scale={2} /></button>))}
         </article>
         <article class="card">
+          <Toggle label="Cat on my desktop" hint="Off removes it until you want it back" on={state.value.parts.cat} onChange={(on) => setPart('cat', on)} />
           <h2>What it does</h2>
           <div class="row">{(Object.keys(CAT_MODES) as CatMode[]).map((m) => <Chip key={m} on={cat.mode === m} onClick={() => set({ mode: m })}>{CAT_MODES[m]}</Chip>)}</div>
           <div class="row"><small>Size</small>{(['Tiny', 'Small', 'Chunky'] as const).map((l, i) => <Chip key={l} on={cat.size === i + 1} onClick={() => set({ size: (i + 1) as 1 | 2 | 3 })}>{l}</Chip>)}
@@ -142,9 +143,11 @@ function Widgets() {
 }
 
 const PARTS: [keyof State['parts'], string, string?][] = [
-  ['wallpaper', 'Moving wallpaper', 'Switch this off first if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Nook’s dock', 'An extra bar with your apps. Your own taskbar stays'],
+  ['wallpaper', 'Nook’s wallpaper', 'Off shows your own, or another app’s live wallpaper. Also try that if your PC feels slow'], ['widgets', 'Widgets'], ['dock', 'Nook’s dock', 'An extra bar with your apps. Your own taskbar stays'],
   ['replaceTaskbar', 'Hide the Windows taskbar', 'It comes back when you switch this off or quit Nook'], ['notch', 'Notch at the top of the screen'], ['cat', 'Cat on my desktop'],
   ['search', 'Search with Alt + Space'], ['clipboard', 'Clipboard history', 'Kept in memory only, and gone when Nook closes'],
+  ['games', 'Notch over games and full-screen apps', 'Rest the mouse at the top, or press Ctrl + Alt + N. Does not work in games set to exclusive full screen'],
+  ['calls', 'Calls in the notch', 'Shows who rings in Discord and WhatsApp, and your Discord channel. Nook looks for their call buttons, never at your chats'],
   ['messages', 'Messages in the notch', 'Shows Windows notifications. Windows may ask you to allow it'],
   ['lyrics', 'Live lyrics', 'Sends the song name and artist to lrclib.net'],
 ];
@@ -187,6 +190,7 @@ const VIEWS = { home: Home, space: Space, focus: Focus, cat: CatTab, widgets: Wi
 function Welcome() {
   const done = () => { patch({ onboarded: true }); };
   return <section><h1>Welcome. Pick a look.</h1><p>Your wallpaper, widgets and cat change together. You can switch any time, and nothing about your PC is changed for good.</p>
+    <div class="row"><button class="chip" onClick={() => { noWallpaper(); done(); }}>Keep my own wallpaper</button></div>
     <div class="look-grid">{LOOKS.map((l) => <LookCard key={l.id} look={l} onPick={done} />)}</div><article class="card narrow"><Startup /></article><button class="primary fit" onClick={done}>Keep this one</button></section>;
 }
 
