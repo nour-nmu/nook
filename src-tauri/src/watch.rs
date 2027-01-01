@@ -10,7 +10,7 @@ use tauri::AppHandle;
 
 use crate::keeper::{self, Keeper};
 use crate::lock;
-use crate::log::OrWarn;
+use crate::log::{warn, OrWarn};
 use crate::native::backdrop::{self, Backdrop};
 use crate::native::media::Reader;
 use crate::native::{apps, input, surface, window};
@@ -125,6 +125,9 @@ fn step_backdrop(app: &AppHandle, nook: &Nook, shown: &mut Option<Backdrop>) {
     }
     let now = backdrop::current(&nook.tools.roaming());
     if shown.as_ref() != Some(&now) {
+        if matches!(now, Backdrop::Live) {
+            warn("wallpaper", "another program shows a live one");
+        }
         emit(app, "desk", ());
         *shown = Some(now);
     }

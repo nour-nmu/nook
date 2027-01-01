@@ -263,17 +263,21 @@ $icons = [Native.Under]::FindWindowEx($desktop, [IntPtr]::Zero, 'SHELLDLL_DefVie
 "icons $icons, parent is the desktop: $([Native.Under]::GetParent($f.Handle) -eq $desktop)" | Set-Content "$PSScriptRoot/live.txt"
 [Windows.Forms.Application]::Run()
 '@ | Set-Content "$out/live.ps1"
+$known = @(Get-Content "$env:APPDATA/app.nook.desktop/nook.log").Count
 $live = Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-File', "$out/live.ps1" -PassThru; Start-Sleep 12
 Shot '4k-live-wallpaper'
-$seen = Spot '4k-live-wallpaper'
-if ($seen.R -le $seen.G -or $seen.B -le $seen.G) { throw "The live wallpaper of another program is not shown, the pixel is $seen" }
 $placed = Get-Content "$out/live.txt"; $placed
 if ($placed -like 'icons 0*' -or $placed -notlike '*True') { throw 'The stand-in for a live wallpaper is not on the desktop, so this proves nothing' }
+$news = Get-Content "$env:APPDATA/app.nook.desktop/nook.log" | Select-Object -Skip $known; $news
+if (-not ($news -match 'another program shows a live one')) { throw 'Nook did not notice the live wallpaper of another program' }
+if ($news -match 'hidden for full screen') { throw 'Nook took the live wallpaper of another program for a full-screen app' }
 # Everything that belongs on top of it still is: the icons on the left, the widgets on the right and the taskbar below.
+# The picture shows the plain colour under this layer, as Windows does not draw the stand-in itself here.
 $shot = [Drawing.Bitmap]::new("$((Resolve-Path $out).Path)/4k-live-wallpaper.png")
+function Apart($p, $r, $g, $b) { [math]::Abs($p.R - $r) + [math]::Abs($p.G - $g) + [math]::Abs($p.B - $b) -gt 60 }
 foreach ($area in @(@('icons', 10, 10, 60, 60), @('widgets', ($shot.Width - 250), 30, 200, 90), @('taskbar', 200, ($shot.Height - 40), 300, 30))) {
   $name, $x0, $y0, $w, $h = $area; $other = 0; $all = 0
-  for ($x = $x0; $x -lt $x0 + $w; $x += 3) { for ($y = $y0; $y -lt $y0 + $h; $y += 3) { $all++; $p = $shot.GetPixel($x, $y); if ([math]::Abs($p.R - 128) + $p.G + [math]::Abs($p.B - 128) -gt 60) { $other++ } } }
+  for ($x = $x0; $x -lt $x0 + $w; $x += 3) { for ($y = $y0; $y -lt $y0 + $h; $y += 3) { $all++; $p = $shot.GetPixel($x, $y); if ((Apart $p 128 0 128) -and (Apart $p 46 139 87)) { $other++ } } }
   "Over a live wallpaper, ${name}: $([int](100 * $other / $all))% drawn"
   if ($other / $all -lt 0.1) { throw "The live wallpaper of another program hides the $name" }
 }
